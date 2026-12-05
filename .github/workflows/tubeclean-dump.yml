@@ -5,7 +5,7 @@ name: tubeclean dump smali
 on:
   push:
     branches: [tubeclean]
-    paths: [".github/workflows/tubeclean-dump.yml", "tubeclean/scripts/**"]
+    paths: [".github/workflows/tubeclean-dump.yml"]
   workflow_dispatch:
     inputs:
       version:

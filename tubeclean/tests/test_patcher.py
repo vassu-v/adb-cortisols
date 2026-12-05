@@ -1,0 +1,207 @@
+"""Self-tests on small synthetic smali trees (no APK needed)."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "patcher"))
+
+import litho  # noqa: E402
+import patches  # noqa: E402
+from fingerprint import Fingerprint, FingerprintError  # noqa: E402
+from smali import Index  # noqa: E402
+
+
+class Rep:
+    def __init__(self):
+        self.ok_lines = []
+
+    def ok(self, g, m):
+        self.ok_lines.append((g, m))
+
+    def detail(self, g, m):
+        pass
+
+
+def tree(files: dict) -> str:
+    root = tempfile.mkdtemp(prefix="tc-")
+    for rel, text in files.items():
+        p = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+    return root
+
+
+TRIGGER = """.class public final Lzcp;
+.super Ljava/lang/Object;
+
+.method public final t(Ljava/util/List;)V
+    .locals 2
+    .annotation runtime Ljava/lang/Deprecated;
+    .end annotation
+
+    .param p1, "x"    # Ljava/util/List;
+
+    .line 1
+    const-string v0, "TriggerBundle doesn\\'t have the required metadata specified by the trigger "
+    return-void
+.end method
+
+.method public final u(Ljava/util/List;)I
+    .locals 1
+    const-string v0, "TriggerBundle doesn\\'t have the required metadata specified by the trigger "
+    const/4 v0, 0x0
+    return v0
+.end method
+"""
+
+KIDS = """.class public final Lafuo;
+.super Ljava/lang/Object;
+
+.method public final nY(Labhg;)V
+    .locals 4
+    const-string p1, "Failed to fetch kids onboarding status, finishing the App."
+    invoke-static {p1}, Labqx;->c(Ljava/lang/String;)V
+    iget-object p1, p0, Lafuo;->b:Ljava/lang/Object;
+    check-cast p1, Lca;
+    invoke-virtual {p1}, Lca;->finishAffinity()V
+    return-void
+.end method
+
+.method public final other()V
+    .locals 1
+    invoke-virtual {p0}, Lca;->finishAffinity()V
+    return-void
+.end method
+"""
+
+CTX = """.class public final Ltrk;
+.super Ljava/lang/Object;
+
+.field public final m:Ljava/lang/StringBuilder;
+.field public final o:Ljava/lang/String;
+.field public final D:Ljava/lang/String;
+
+.method public final toString()Ljava/lang/String;
+    .locals 8
+    iget-object v3, v0, Ltrk;->D:Ljava/lang/String;
+    iget-object v3, v0, Ltrk;->o:Ljava/lang/String;
+    new-instance v6, Ljava/lang/StringBuilder;
+    const-string v7, "ConversionContext{containerInternal="
+    invoke-direct {v6, v7}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+    const-string v4, ", identifierProperty="
+    invoke-virtual {v6, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v6, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v6}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+.end method
+"""
+
+EMPTY = """.class final Lght;
+.super Lfxf;
+
+.method public constructor <init>()V
+    .locals 0
+    invoke-direct {p0}, Lfxf;-><init>()V
+    return-void
+.end method
+
+.method public final d()Ljava/lang/String;
+    .locals 1
+    const-string v0, "EmptyComponent"
+    return-object v0
+.end method
+"""
+
+CONVERTER = """.class public final Lsmo;
+.super Ljava/lang/Object;
+
+.method public final a(Lfxk;Ltrk;Ltbg;)Lfxf;
+    .locals 3
+    const-string v2, "Element missing correct type extension"
+    const/4 v0, 0x0
+    return-object v0
+.end method
+"""
+
+CONVERTER2 = """.class public final Lsgo;
+.super Ljava/lang/Object;
+
+.method public final d(Lfxk;Ltrk;)Lfxf;
+    .locals 0
+    const-string p1, "Component was not found because it was removed due to duplicate converter bindings."
+    const/4 p1, 0x0
+    return-object p1
+.end method
+"""
+
+
+class PatcherTests(unittest.TestCase):
+    def tearDown(self):
+        for r in getattr(self, "roots", []):
+            shutil.rmtree(r, ignore_errors=True)
+
+    def mk(self, files):
+        r = tree(files)
+        self.roots = getattr(self, "roots", []) + [r]
+        return Index(r)
+
+    def test_video_ads_matches_shape_and_inserts_after_prologue(self):
+        idx = self.mk({"smali/zcp.smali": TRIGGER})
+        patches.video_ads(idx, Rep())
+        idx.save_all()
+        f = idx.file("Lzcp;")
+        t = next(m for m in f.methods if m.name == "t")
+        body = [ln.strip() for ln in t.body if ln.strip()]
+        # annotations / .param stay first, then our return-void, then original code
+        self.assertEqual(body.index("return-void") , body.index('.param p1, "x"    # Ljava/util/List;') + 1)
+        u = next(m for m in f.methods if m.name == "u")
+        self.assertNotIn("return-void", [ln.strip() for ln in u.body])
+
+    def test_fingerprint_count_mismatch_raises(self):
+        idx = self.mk({"smali/zcp.smali": TRIGGER})
+        fp = Fingerprint("x", strings=["TriggerBundle doesn't have the required metadata specified by the trigger "])
+        with self.assertRaises(FingerprintError):
+            fp.find(idx)  # two methods contain the string, expect=1
+
+    def test_kids_only_removes_finish_after_log(self):
+        idx = self.mk({"smali/afuo.smali": KIDS})
+        patches.kids_onboarding(idx, Rep())
+        idx.save_all()
+        f = idx.file("Lafuo;")
+        ny = next(m for m in f.methods if m.name == "nY")
+        other = next(m for m in f.methods if m.name == "other")
+        self.assertFalse(any("finishAffinity" in ln and not ln.strip().startswith("#") for ln in ny.body))
+        self.assertTrue(any("finishAffinity" in ln for ln in other.body))
+
+    def test_litho_resolution_and_hooks(self):
+        idx = self.mk({"smali/trk.smali": CTX, "smali_classes2/ght.smali": EMPTY,
+                       "smali_classes2/smo.smali": CONVERTER, "smali_classes2/sgo.smali": CONVERTER2})
+        self.assertEqual(litho._resolve_ctx(idx), ("Ltrk;", "o", "m"))
+        self.assertEqual(litho._resolve_empty(idx), ("Lght;", "Lfxf;"))
+        litho.apply(idx, Rep())
+        idx.save_all()
+        smo = idx.file("Lsmo;").methods[0]
+        self.assertIn("invoke-static/range {p2 .. p2}, Lapp/tubeclean/LithoAds;->block(Ltrk;)Z",
+                      [ln.strip() for ln in smo.body])
+        sgo = idx.file("Lsgo;").methods[0]
+        self.assertIn("    .locals 1", idx.file("Lsgo;").lines)
+        self.assertTrue(any("LithoAds;->block" in ln for ln in sgo.body))
+        self.assertIsNotNone(idx.file("Lapp/tubeclean/LithoAds;"))
+
+    def test_ad_regex(self):
+        import re
+        rx = re.compile(litho.AD_REGEX)
+        for s in ["home.eml|abc|ads_video_with_context.eml|", "x|ad_badge.eml", "feed|in_feed_ad.eml|",
+                  "statement_banner.eml", "compact_promoted_item.eml"]:
+            self.assertTrue(rx.search(s), s)
+        for s in ["home.eml|download_button.eml|", "video_with_context.eml|header.eml",
+                  "shorts_shelf.eml|reel_item.eml", "add_to_playlist.eml", "thread.eml|load_more.eml"]:
+            self.assertFalse(rx.search(s), s)
+
+
+if __name__ == "__main__":
+    unittest.main()

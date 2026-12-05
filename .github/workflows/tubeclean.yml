@@ -1,0 +1,126 @@
+name: tubeclean YouTube
+
+# Builds an ad-free YouTube (non-root, needs GmsCore) from the stock APK.
+#   push to tubeclean/**      -> build + artifact (add "[release]" to the commit message to publish)
+#   workflow_dispatch         -> build, optional apk_url override, optional release
+on:
+  push:
+    branches: [main, tubeclean]
+    paths: ["tubeclean/**", ".github/workflows/tubeclean.yml"]
+  workflow_dispatch:
+    inputs:
+      apk_url:
+        description: "Optional direct URL of a stock YouTube APK (must be Google-signed). Empty = pinned base."
+        default: ""
+      release:
+        description: "Publish a dated GitHub Release (yt-YYYY-MM-DD-rN)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # read the private draft base release, publish releases
+
+concurrency:
+  group: tubeclean-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APKTOOL_VERSION: 3.0.3
+      APKTOOL_SHA256: dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      - name: Patcher self-test
+        run: python3 -m unittest discover -s tubeclean/tests -v
+
+      - name: Fetch apktool
+        run: |
+          curl -sSLf -o apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          echo "${APKTOOL_SHA256}  apktool.jar" | sha256sum -c
+
+      - name: Fetch stock YouTube
+        env:
+          APK_URL: ${{ inputs.apk_url }}
+        run: |
+          if [ -n "$APK_URL" ]; then
+            python3 tubeclean/scripts/fetch_apk.py --url "$APK_URL" --out base.apk
+          else
+            python3 tubeclean/scripts/fetch_apk.py --base tubeclean/youtube/base.json --out base.apk
+          fi
+
+      - name: Decode
+        run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
+
+      - name: Patch
+        run: |
+          python3 tubeclean/patcher/tubeclean.py yt --report report.md
+          VER=$(grep -oP "versionName: '?\K[^'\s]+" yt/apktool.yml | head -1)
+          echo "YT_VERSION=$VER" >> "$GITHUB_ENV"
+
+      - name: Rebuild
+        run: java -Xmx6g -jar apktool.jar b -f -o unsigned.apk yt
+
+      - name: Align and sign
+        env:
+          KS_B64: ${{ secrets.TUBECLEAN_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.TUBECLEAN_KEYSTORE_PASS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "build-tools: $BT"
+          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > ks.p12
+            echo "KEY_NOTE=Signed with the stable tubeclean key." >> "$GITHUB_ENV"
+          else
+            echo "::warning::TUBECLEAN_KEYSTORE_B64 not set - signing with a throwaway key (updates will not install over this build)"
+            KS_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore ks.p12 -storetype PKCS12 -alias tubeclean -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=tubeclean-throwaway" -storepass "$KS_PASS" -keypass "$KS_PASS" >/dev/null
+            echo "KEY_NOTE=WARNING: throwaway signing key - uninstall before installing a later build." >> "$GITHUB_ENV"
+          fi
+          OUT="YouTube-tubeclean-${YT_VERSION}.apk"
+          KS_PASS="$KS_PASS" "$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-key-alias tubeclean \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$OUT" aligned.apk
+          rm -f ks.p12
+          "$BT/apksigner" verify --print-certs "$OUT" | head -3
+          "$BT/aapt2" dump badging "$OUT" | grep -E "^(package|sdkVersion|native-code)"
+          "$BT/aapt2" dump badging "$OUT" | grep -q "name='app.revanced.android.youtube'"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Summary
+        run: |
+          {
+            echo "# tubeclean ${YT_VERSION}"
+            cat report.md
+            echo
+            echo "${KEY_NOTE}"
+            echo
+            echo "sha256: \`$(sha256sum "$OUT" | cut -d' ' -f1)\`"
+          } | tee notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tubeclean-youtube
+          path: |
+            ${{ env.OUT }}
+            notes.md
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish dated release
+        if: inputs.release == true || contains(github.event.head_commit.message, '[release]')
+        run: |
+          DAY=$(date -u +%Y-%m-%d)
+          N=$(gh release list --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"yt-$DAY-r\"))] | length")
+          TAG="yt-$DAY-r$((N + 1))"
+          gh release create "$TAG" "$OUT" --target "$GITHUB_SHA" \
+            --title "YouTube ${YT_VERSION} ad-free ($TAG)" --notes-file notes.md
+          echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"

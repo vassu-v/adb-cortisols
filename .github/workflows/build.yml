@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths: ["shieldvpn/**", ".github/workflows/build.yml"]
   pull_request:
+    paths: ["shieldvpn/**", ".github/workflows/build.yml"]
   workflow_dispatch:
 
 permissions:

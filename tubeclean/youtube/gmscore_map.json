@@ -1,0 +1,41 @@
+{
+  "gms_package": [
+    "com.google.android.gms",
+    "app.revanced.android.gms"
+  ],
+  "authorities": [
+    "com.google.android.gms.auth.accounts",
+    "com.google.android.gms.chimera",
+    "com.google.android.gms.fileprovider",
+    "com.google.android.gms.fonts",
+    "com.google.android.gms.phenotype",
+    "com.google.android.gsf.gservices",
+    "com.google.settings",
+    "com.google.subscribedfeeds"
+  ],
+  "permissions": [
+    "com.google.android.c2dm.permission.RECEIVE",
+    "com.google.android.c2dm.permission.SEND",
+    "com.google.android.gms.auth.api.phone.permission.SEND",
+    "com.google.android.gms.auth.permission.GOOGLE_ACCOUNT_CHANGE",
+    "com.google.android.gms.locationsharingreporter.periodic.STATUS_UPDATE",
+    "com.google.android.gms.permission.ACTIVITY_RECOGNITION",
+    "com.google.android.gms.permission.AD_ID",
+    "com.google.android.gms.permission.AD_ID_NOTIFICATION",
+    "com.google.android.gms.permission.CAR_FUEL",
+    "com.google.android.gms.permission.CAR_INFORMATION",
+    "com.google.android.gms.permission.CAR_MILEAGE",
+    "com.google.android.gms.permission.CAR_SPEED",
+    "com.google.android.gms.permission.CAR_VENDOR_EXTENSION",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.cp",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.local",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.mail",
+    "com.google.android.googleapps.permission.GOOGLE_AUTH.writely",
+    "com.google.android.gtalkservice.permission.GTALK_SERVICE",
+    "com.google.android.providers.gsf.permission.READ_GSERVICES",
+    "com.google.org.microg.gms.EXTENDED_ACCESS",
+    "com.google.org.microg.gms.PROVISION",
+    "com.google.org.microg.gms.STATUS_BROADCAST"
+  ]
+}
