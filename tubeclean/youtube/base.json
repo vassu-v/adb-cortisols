@@ -3,5 +3,11 @@
   "version": "20.47.62",
   "versionCode": 1558230464,
   "sha256": "e518a35ee1a54aad653a0394dce959b770f56dc915986a199e0df71af364afed",
-  "note": "Last YouTube release shipped as a universal APK (incl. armeabi-v7a) with minSdk 28 (Android 9). Newer builds are Android 10+ or arm64-only bundles."
+  "note": "Last YouTube release shipped as a universal APK (incl. armeabi-v7a) with minSdk 28 (Android 9). Newer builds are Android 10+ or arm64-only bundles.",
+  "gmscore": {
+    "version": "v0.3.13.2.250932",
+    "apk": "app.revanced.android.gms-250932004-signed.apk",
+    "sha256": "62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65",
+    "note": "Tested runtime dependency; open it once after installing."
+  }
 }
