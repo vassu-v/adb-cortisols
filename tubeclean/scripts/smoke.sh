@@ -6,6 +6,9 @@ PKG=app.revanced.android.youtube
 mkdir -p smoke
 APK=$(ls "$1"/*.apk | head -1)
 adb wait-for-device
+if [ -n "${GMSCORE_APK:-}" ]; then
+  adb install -r "$GMSCORE_APK" || { echo "GmsCore install failed"; exit 1; }
+fi
 adb install -r "$APK" || { echo "install failed"; exit 1; }
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
