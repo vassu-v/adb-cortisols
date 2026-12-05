@@ -18,7 +18,7 @@
 | Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-05-r1 |
 | sha256 | `b738264e4452a4890b7fff0f100b63a05f2ed84b90cf1284fc04fbde671c8135` |
 | Runs on | Android 9 and newer. All CPU types (arm64, armeabi-v7a/Redmi 6, x86, x86_64) |
-| Package | `app.revanced.android.youtube`. Installs **next to** normal YouTube |
+| Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
 | Needs | GmsCore v0.3.13.2 (`app.revanced.android.gms`) installed **and opened once** |
 | Built by | GitHub Actions on branch `tubeclean` of vassu-v/adb-cortisols |
 
@@ -42,7 +42,7 @@
 | Play-services checks accept GmsCore | Otherwise YouTube refuses to run with a non-Google-signed GmsCore |
 | Kids-onboarding exit removed | YouTube closed itself when it couldn't reach Google for this |
 | Google telemetry crash check off | It crashed YouTube when a link opened the app (seen in testing) |
-| Package rename | So it can sit next to stock YouTube |
+| Package rename + label "YouTube Clean" | So it sits next to stock YouTube and is easy to tell apart (launcher/app-info name only; in-app text unchanged) |
 
 No UI, theme or layout changes. Every change is found by searching the app's code for
 what it *does* (strings and method shapes), so the build fails loudly if YouTube

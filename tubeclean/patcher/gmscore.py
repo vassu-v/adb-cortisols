@@ -25,6 +25,40 @@ STOCK_PACKAGE = "com.google.android.youtube"
 NEW_PACKAGE = "app.revanced.android.youtube"
 GMSCORE = "app.revanced.android.gms"
 YOUTUBE_CERT_SHA1 = "24bb24c05e47e0aefa68a58a766179d9b613a600"
+# Launcher / app-info name, so it is distinguishable from stock YouTube installed alongside.
+APP_LABEL = "YouTube Clean"
+
+
+def relabel(root: str, label: str = APP_LABEL) -> int:
+    """Set a literal label on <application> and every launcher activity/alias.
+
+    Only the manifest changes; YouTube's own string resources (used inside the
+    app) are left alone.
+    """
+    path = os.path.join(root, "AndroidManifest.xml")
+    text = open(path, encoding="utf-8").read()
+
+    def set_label(tag: str) -> str:
+        if 'android:label="' in tag:
+            return re.sub(r'android:label="[^"]*"', f'android:label="{label}"', tag, count=1)
+        return re.sub(r"(<[\w-]+)", rf'\1 android:label="{label}"', tag, count=1)
+
+    text, n = re.subn(r"<application\b[^>]*>", lambda m: set_label(m.group(0)), text, count=1)
+    if n != 1:
+        raise RuntimeError("no <application> tag to relabel")
+    count = 0
+    # Walk backwards so earlier offsets stay valid while tags grow.
+    for m in reversed(list(re.finditer(r"android\.intent\.category\.LAUNCHER", text))):
+        start = max(text.rfind("<activity ", 0, m.start()), text.rfind("<activity-alias ", 0, m.start()))
+        end = text.find(">", start) + 1
+        tag = text[start:end]
+        new = set_label(tag)
+        text = text[:start] + new + text[end:]
+        count += 1
+    if count == 0:
+        raise RuntimeError("no launcher activity found to relabel")
+    open(path, "w", encoding="utf-8", newline="\n").write(text)
+    return count
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAP_FILE = os.path.join(HERE, "..", "youtube", "gmscore_map.json")
@@ -170,6 +204,8 @@ def apply(root: str, idx: Index, report) -> None:
     for line in patch_manifest(root, smap):
         report.detail("gmscore", line)
     rename_package(root)
+    n_launch = relabel(root)
+    report.detail("gmscore", f'app label -> "{APP_LABEL}" ({n_launch} launcher entr{"y" if n_launch == 1 else "ies"})')
     n = patch_code_strings(idx, smap)
     if n == 0:
         raise RuntimeError("gmscore: no GMS strings found in code - fingerprint drift?")

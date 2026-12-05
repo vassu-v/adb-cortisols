@@ -208,6 +208,23 @@ class PatcherTests(unittest.TestCase):
         self.assertIsNone(gmscore.rewrite("com.google.android.gms.phenotype.service.START", smap))
         self.assertIsNone(gmscore.rewrite("com.google.android.gms.common.api.GoogleApiActivity", smap))
 
+    def test_relabel(self):
+        import gmscore
+        root = tree({"AndroidManifest.xml": (
+            '<manifest package="x"><application android:label="@string/application_name" android:icon="@m/i">'
+            '<activity-alias android:name="a.Home" android:targetActivity="a.Main"><intent-filter>'
+            '<action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/>'
+            '</intent-filter></activity-alias>'
+            '<activity android:name="a.Other" android:label="@string/x"><intent-filter>'
+            '<category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>'
+            '</application></manifest>')})
+        self.roots = getattr(self, "roots", []) + [root]
+        self.assertEqual(gmscore.relabel(root, "YouTube Clean"), 2)
+        m = open(os.path.join(root, "AndroidManifest.xml"), encoding="utf-8").read()
+        self.assertEqual(m.count('android:label="YouTube Clean"'), 3)
+        self.assertNotIn("@string/application_name", m)
+        self.assertIn('<activity-alias android:label="YouTube Clean" android:name="a.Home"', m)
+
     def test_ad_regex(self):
         import re
         rx = re.compile(litho.AD_REGEX)

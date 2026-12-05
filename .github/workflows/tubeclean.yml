@@ -91,8 +91,9 @@ jobs:
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$OUT" aligned.apk
           rm -f ks.p12
           "$BT/apksigner" verify --print-certs "$OUT" | head -3
-          "$BT/aapt2" dump badging "$OUT" | grep -E "^(package|sdkVersion|native-code)"
+          "$BT/aapt2" dump badging "$OUT" | grep -E "^(package|sdkVersion|native-code|application-label:)"
           "$BT/aapt2" dump badging "$OUT" | grep -q "name='app.revanced.android.youtube'"
+          "$BT/aapt2" dump badging "$OUT" | grep -q "^application-label:'YouTube Clean'"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
 
       - name: Security check (no new permissions, valid signature)

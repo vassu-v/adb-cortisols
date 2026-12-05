@@ -7,7 +7,7 @@ are removed, plus the minimum needed to run re-signed without root (GmsCore).
 | | |
 |---|---|
 | Base | YouTube **20.47.62** (last universal APK with armeabi-v7a, Android 9+) |
-| Package | `app.revanced.android.youtube` (installs next to stock YouTube) |
+| Package | `app.revanced.android.youtube`, label "YouTube Clean" (installs next to stock YouTube) |
 | Needs | [GmsCore](https://github.com/ReVanced/GmsCore/releases) (`app.revanced.android.gms`) for sign-in |
 | Builds | GitHub Actions: `.github/workflows/tubeclean.yml` |
 | Releases | `yt-YYYY-MM-DD-rN` |
