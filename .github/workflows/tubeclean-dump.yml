@@ -1,0 +1,43 @@
+name: tubeclean dump smali
+
+# Temporary analysis job: decompiles the stock YouTube APK and uploads the
+# smali so patch fingerprints can be written against real code.
+on:
+  push:
+    branches: [tubeclean]
+    paths: [".github/workflows/tubeclean-dump.yml"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: YouTube version on APKMirror
+        default: "20.47.62"
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Fetch apktool
+        run: |
+          curl -sSLf -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  apktool.jar" | sha256sum -c
+      - name: Fetch base APK
+        run: python3 tubeclean/scripts/fetch_apk.py --version "${{ inputs.version || '20.47.62' }}" --out base.apk
+      - name: Decompile
+        run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
+      - name: Pack
+        run: |
+          cd yt
+          zip -qr -9 ../dump.zip smali* AndroidManifest.xml apktool.yml res/values/public.xml res/values/strings.xml res/xml
+          ls -la ../dump.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yt-smali
+          path: dump.zip
+          retention-days: 3
+          compression-level: 0
