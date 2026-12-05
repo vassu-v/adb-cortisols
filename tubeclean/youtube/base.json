@@ -1,0 +1,7 @@
+{
+  "package": "com.google.android.youtube",
+  "version": "20.47.62",
+  "versionCode": 1558230464,
+  "sha256": "e518a35ee1a54aad653a0394dce959b770f56dc915986a199e0df71af364afed",
+  "note": "Last YouTube release shipped as a universal APK (incl. armeabi-v7a) with minSdk 28 (Android 9). Newer builds are Android 10+ or arm64-only bundles."
+}

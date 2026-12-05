@@ -2,14 +2,17 @@
 """Download a stock YouTube APK and verify it is signed by Google.
 
 Usage:
-  fetch_apk.py --version 20.47.62 --out base.apk
+  fetch_apk.py --base tubeclean/youtube/base.json --out base.apk   # pinned default
+  fetch_apk.py --version 20.47.62 --out base.apk                   # APKMirror
   fetch_apk.py --url https://example/youtube.apk --out base.apk
 
-With --version the APK comes from APKMirror (the universal "APK" variant, not a
-bundle). Whatever the source, the file is rejected unless its v2/v3 signing
-certificate is YouTube's official one, so a mirror can never feed us a
-tampered base.
+With --base the providers are tried in order: the repo's private draft release
+"base-apks" (needs GH_TOKEN), APKPure, APKMirror. Whatever the source, the file
+is rejected unless its v2/v3 signing certificate is YouTube's official one, and
+with --base it must also match the pinned sha256.
 """
+import json
+import os
 import argparse
 import hashlib
 import html
@@ -25,6 +28,10 @@ UA = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 BASE = "https://www.apkmirror.com"
 
 
+class FetchError(Exception):
+    pass
+
+
 def curl(url, out=None, referer=None):
     cmd = ["curl", "-sSLf", "--retry", "4", "--retry-all-errors", "-A", UA]
     if referer:
@@ -34,7 +41,7 @@ def curl(url, out=None, referer=None):
     cmd.append(url)
     r = subprocess.run(cmd, capture_output=True)
     if r.returncode != 0:
-        sys.exit(f"download failed ({r.returncode}): {url}\n{r.stderr.decode()}")
+        raise FetchError(f"download failed ({r.returncode}): {url}: {r.stderr.decode().strip()[-200:]}")
     return r.stdout.decode("utf8", "replace")
 
 
@@ -52,16 +59,16 @@ def apkmirror_link(version):
             variant = m.group(1)
             break
     if not variant:
-        sys.exit(f"no universal APK variant for YouTube {version} on APKMirror")
+        raise FetchError(f"no universal APK variant for YouTube {version} on APKMirror")
     vpage = curl(BASE + variant)
     m = re.search(r'href="([^"]*/download/\?key=[^"]+)"', vpage)
     if not m:
-        sys.exit("no download button on variant page")
+        raise FetchError("no download button on variant page")
     dl = BASE + html.unescape(m.group(1))
     dpage = curl(dl)
     m = re.search(r'href="(/wp-content/themes/APKMirror/download\.php\?[^"]+)"', dpage)
     if not m:
-        sys.exit("no final download link")
+        raise FetchError("no final download link")
     return BASE + html.unescape(m.group(1)), dl
 
 
@@ -99,26 +106,76 @@ def signing_certs(path):
     return out
 
 
+def from_draft_release(version, out):
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not repo or not os.environ.get("GH_TOKEN"):
+        raise FetchError("no GITHUB_REPOSITORY/GH_TOKEN for draft release lookup")
+    name = f"youtube-{version}.apk"
+    r = subprocess.run(["gh", "release", "download", "base-apks", "-R", repo, "-p", name,
+                        "-O", out, "--clobber"], capture_output=True)
+    if r.returncode != 0:
+        raise FetchError(f"draft release: {r.stderr.decode().strip()[-200:]}")
+
+
+def from_apkpure(pkg, code, out):
+    for host in ("d.apkpure.com", "d.apkpure.net"):
+        try:
+            curl(f"https://{host}/b/APK/{pkg}?versionCode={code}", out=out)
+            return
+        except FetchError as e:
+            last = e
+    raise last
+
+
+def from_apkmirror(version, out):
+    link, ref = apkmirror_link(version)
+    curl(link, out=out, referer=ref)
+
+
+def check(path, sha=None):
+    if not zipfile.is_zipfile(path):
+        raise FetchError("not a zip/APK (maybe an XAPK or an HTML error page)")
+    with zipfile.ZipFile(path) as z:
+        if "AndroidManifest.xml" not in z.namelist():
+            raise FetchError("zip has no AndroidManifest.xml (XAPK bundle?)")
+    certs = signing_certs(path)
+    if YOUTUBE_CERT_SHA256 not in certs:
+        raise FetchError(f"REJECTED: not signed by Google (certs: {certs or 'none'})")
+    got = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    if sha and got != sha:
+        raise FetchError(f"sha256 mismatch: got {got}, pinned {sha}")
+    return got
+
+
 def main():
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
+    g.add_argument("--base", help="pinned base.json")
     g.add_argument("--version")
     g.add_argument("--url")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
     if a.url:
-        curl(a.url, out=a.out)
+        attempts = [("url", lambda: curl(a.url, out=a.out), None)]
+    elif a.version:
+        attempts = [("apkmirror", lambda: from_apkmirror(a.version, a.out), None)]
     else:
-        link, ref = apkmirror_link(a.version)
-        curl(link, out=a.out, referer=ref)
-
-    if not zipfile.is_zipfile(a.out):
-        sys.exit("downloaded file is not an APK")
-    certs = signing_certs(a.out)
-    if YOUTUBE_CERT_SHA256 not in certs:
-        sys.exit(f"REJECTED: not signed by Google (certs: {certs or 'none'})")
-    print(f"ok: {a.out} ({hashlib.sha256(open(a.out, 'rb').read()).hexdigest()})")
+        b = json.load(open(a.base))
+        attempts = [
+            ("draft-release", lambda: from_draft_release(b["version"], a.out), b["sha256"]),
+            ("apkpure", lambda: from_apkpure(b["package"], b["versionCode"], a.out), b["sha256"]),
+            ("apkmirror", lambda: from_apkmirror(b["version"], a.out), b["sha256"]),
+        ]
+    for name, fn, sha in attempts:
+        try:
+            fn()
+            got = check(a.out, sha)
+            print(f"ok via {name}: {a.out} sha256={got}")
+            return
+        except FetchError as e:
+            print(f"[{name}] {e}", file=sys.stderr)
+    sys.exit("all providers failed")
 
 
 if __name__ == "__main__":

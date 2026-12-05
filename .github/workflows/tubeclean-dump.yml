@@ -5,7 +5,7 @@ name: tubeclean dump smali
 on:
   push:
     branches: [tubeclean]
-    paths: [".github/workflows/tubeclean-dump.yml"]
+    paths: [".github/workflows/tubeclean-dump.yml", "tubeclean/scripts/**"]
   workflow_dispatch:
     inputs:
       version:
@@ -13,7 +13,7 @@ on:
         default: "20.47.62"
 
 permissions:
-  contents: read
+  contents: write # read the private draft release that holds the base APK
 
 jobs:
   dump:
@@ -26,8 +26,14 @@ jobs:
         run: |
           curl -sSLf -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
           echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  apktool.jar" | sha256sum -c
+      - name: Probe APKPure fallback (diagnostic)
+        continue-on-error: true
+        run: |
+          curl -sS -A "Mozilla/5.0" -o /dev/null -r 0-1000 -D - "https://d.apkpure.com/b/APK/com.google.android.youtube?versionCode=1558230464" | grep -iE '^(HTTP|location|content-type|content-length|content-range)' || true
       - name: Fetch base APK
-        run: python3 tubeclean/scripts/fetch_apk.py --version "${{ inputs.version || '20.47.62' }}" --out base.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tubeclean/scripts/fetch_apk.py --base tubeclean/youtube/base.json --out base.apk
       - name: Decompile
         run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
       - name: Pack
