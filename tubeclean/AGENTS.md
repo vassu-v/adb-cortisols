@@ -52,7 +52,16 @@ GmsCore spoof meta-data keys come from GmsCore's `PackageSpoofUtils.kt`:
   Use it to tune `litho.AD_REGEX`. A false positive shows up as something missing that isn't an ad.
 - Crash triage: `adb logcat -b crash` and `adb logcat | grep -i -E "VerifyError|tubeclean|AndroidRuntime"`.
 
+## CI smoke test (`smoke` job)
+Android 9 x86_64 emulator (AOSP, no Google apps) with pinned GmsCore v0.3.13.2 installed.
+It installs the build, launches, opens a search page and a watch page, takes screenshots,
+and fails on VerifyError/NoSuch*Error or a crash of `app.revanced.android.youtube`.
+Artifacts: `tubeclean-smoke` (screens, logcat, `tubeclean.txt` = blocked Litho elements).
+Without GmsCore the app dies on `app.revanced.android.gsf.gservices`, which shows the
+redirect works. `GmsClient: unable to connect … phenotype` warnings are normal with GmsCore.
+
 ## Status / open items
-- Not yet tested on a device (no phone was available when this was written).
-- Unverified on device: GmsCore sign-in, the litho path format (whether ids carry `.eml`),
-  and whether any companion ad still renders.
+- Emulator: launches to Home (signed out) on Android 9, with no verifier errors from our smali.
+- Not yet tested on the real Redmi 6 (no phone was available when this was written).
+- Unverified: GmsCore sign-in, the litho path format on real feeds (tune `AD_REGEX` from
+  `adb logcat -s tubeclean`), and whether any companion ad still renders.

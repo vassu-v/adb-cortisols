@@ -95,6 +95,14 @@ jobs:
           "$BT/aapt2" dump badging "$OUT" | grep -q "name='app.revanced.android.youtube'"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
 
+      - name: Security check (no new permissions, valid signature)
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose "$OUT" | grep -E "Verified using v2 scheme|Verified using v3 scheme" 
+          perms() { "$BT/aapt2" dump permissions "$1" | grep -oE "name='[^']+'" | sed "s/name='//;s/'//" | sed 's/^app\.revanced\./com.google./' | sort -u; }
+          perms base.apk > stock.txt; perms "$OUT" > patched.txt
+          if ! diff stock.txt patched.txt; then echo "::error::permission set changed"; exit 1; fi
+          echo "PERM_NOTE=Permissions: identical to stock YouTube ($(wc -l < stock.txt) entries, only GmsCore/package renames)." >> "$GITHUB_ENV"
       - name: Summary
         run: |
           {
@@ -102,6 +110,8 @@ jobs:
             cat report.md
             echo
             echo "${KEY_NOTE}"
+            echo
+            echo "${PERM_NOTE}"
             echo
             echo "sha256: \`$(sha256sum "$OUT" | cut -d' ' -f1)\`"
           } | tee notes.md >> "$GITHUB_STEP_SUMMARY"
