@@ -219,6 +219,10 @@ class Index:
                                 self._strings.setdefault(unescape(m.group(1)), set()).add(cls)
         return self._strings.get(value, set())
 
+    def all_strings(self) -> list[str]:
+        self.string_classes("")
+        return list(self._strings)
+
     def add_class(self, smali_text: str) -> SmaliFile:
         """Drop a new class into the last smali dir (our own helper code)."""
         cls = re.search(r"^\.class .*?(L\S+;)$", smali_text, re.M).group(1)

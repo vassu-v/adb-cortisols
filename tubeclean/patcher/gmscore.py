@@ -126,19 +126,33 @@ def rename_package(root: str) -> None:
     open(ypath, "w", encoding="utf-8", newline="\n").write(y)
 
 
+def rewrite(val: str, smap: dict[str, str]) -> str | None:
+    """Exact names, plus content:// URIs with a path under a mapped authority."""
+    if val in smap:
+        return smap[val]
+    if val.startswith("content://"):
+        auth, sep, rest = val[len("content://"):].partition("/")
+        if sep and auth in smap:
+            return f"content://{smap[auth]}/{rest}"
+    return None
+
+
 def patch_code_strings(idx: Index, smap: dict[str, str]) -> int:
-    """Rewrite const-string literals that exactly equal a mapped name."""
-    classes = sorted({c for k in smap for c in idx.string_classes(k)})
+    """Rewrite const-string literals that name a GMS/GSF/YouTube package resource."""
+    classes = set()
+    for val in idx.all_strings():
+        if rewrite(val, smap) is not None:
+            classes |= idx.string_classes(val)
     changed = 0
-    for cls in classes:
+    for cls in sorted(classes):
         f = idx.file(cls)
         for i, ln in enumerate(f.lines):
             m = CONST_STRING_RE.match(ln)
             if not m:
                 continue
-            val = unescape(m.group(1))
-            if val in smap:
-                f.lines[i] = ln.replace(f'"{m.group(1)}"', f'"{smap[val]}"')
+            new = rewrite(unescape(m.group(1)), smap)
+            if new is not None:
+                f.lines[i] = ln.replace(f'"{m.group(1)}"', f'"{new}"')
                 f.dirty = True
                 changed += 1
     return changed

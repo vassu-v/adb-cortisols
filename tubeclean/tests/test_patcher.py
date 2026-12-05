@@ -192,6 +192,20 @@ class PatcherTests(unittest.TestCase):
         self.assertTrue(any("LithoAds;->block" in ln for ln in sgo.body))
         self.assertIsNotNone(idx.file("Lapp/tubeclean/LithoAds;"))
 
+    def test_gmscore_uri_rewrite(self):
+        import gmscore
+        smap = gmscore.build_string_map({"com.google.android.youtube.fileprovider"})
+        self.assertEqual(gmscore.rewrite("com.google.android.gms", smap), "app.revanced.android.gms")
+        self.assertEqual(gmscore.rewrite("content://com.google.android.gsf.gservices/prefix", smap),
+                         "content://app.revanced.android.gsf.gservices/prefix")
+        self.assertEqual(gmscore.rewrite("content://com.google.android.gms.phenotype/", smap),
+                         "content://app.revanced.android.gms.phenotype/")
+        self.assertEqual(gmscore.rewrite("com.google.android.youtube.fileprovider", smap),
+                         "app.revanced.android.youtube.fileprovider")
+        # class names and intent actions are left alone
+        self.assertIsNone(gmscore.rewrite("com.google.android.gms.phenotype.service.START", smap))
+        self.assertIsNone(gmscore.rewrite("com.google.android.gms.common.api.GoogleApiActivity", smap))
+
     def test_ad_regex(self):
         import re
         rx = re.compile(litho.AD_REGEX)

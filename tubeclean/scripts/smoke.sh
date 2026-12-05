@@ -19,7 +19,8 @@ done
 PID=$(adb shell pidof "$PKG" | tr -d '\r')
 adb logcat -d > smoke/logcat.txt
 adb logcat -d -b crash > smoke/crash.txt
-grep -E "tubeclean|LithoAds" smoke/logcat.txt | head -50 > smoke/tubeclean.txt || true
+grep -E "tubeclean|LithoAds" smoke/logcat.txt | head -200 > smoke/tubeclean.txt || true
+echo "litho elements blocked: $(grep -c 'blocked ' smoke/tubeclean.txt)"
 echo "pid after launch: ${PID:-<not running>}"
 FAIL=0
 if grep -qE "VerifyError|NoSuchFieldError|NoSuchMethodError|IncompatibleClassChangeError" smoke/logcat.txt; then
