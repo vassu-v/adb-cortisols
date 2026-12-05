@@ -115,12 +115,50 @@ jobs:
           retention-days: 7
           compression-level: 0
 
-      - name: Publish dated release
-        if: inputs.release == true || contains(github.event.head_commit.message, '[release]')
+  smoke:
+    # Boot Android 9 (same API as the Redmi 6), install, launch, watch for crashes.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: tubeclean-youtube, path: out }
+      - name: Enable KVM
         run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: default
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tubeclean/scripts/smoke.sh out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tubeclean-smoke
+          path: smoke/
+          retention-days: 7
+
+  release:
+    needs: [build, smoke]
+    if: inputs.release == true || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: tubeclean-youtube, path: out }
+      - name: Publish dated release
+        run: |
+          APK=$(ls out/*.apk)
+          VER=$(basename "$APK" .apk | sed 's/^YouTube-tubeclean-//')
           DAY=$(date -u +%Y-%m-%d)
-          N=$(gh release list --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"yt-$DAY-r\"))] | length")
+          N=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"yt-$DAY-r\"))] | length")
           TAG="yt-$DAY-r$((N + 1))"
-          gh release create "$TAG" "$OUT" --target "$GITHUB_SHA" \
-            --title "YouTube ${YT_VERSION} ad-free ($TAG)" --notes-file notes.md
+          gh release create "$TAG" "$APK" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title "YouTube ${VER} ad-free ($TAG)" --notes-file out/notes.md
           echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
