@@ -56,7 +56,7 @@ changes rather than shipping a half-working APK.
 
 ## Test evidence (CI emulator, Android 9)
 - Launch → Home: OK. No crashes and no code-verification errors.
-- Search page: 13 ad elements blocked, no visible ads (screenshot checked).
+- Search page: 10–13 ad elements blocked per run, no visible ads (screenshot checked).
 - Sign-in: YouTube → account picker → **GmsCore LoginActivity** reached.
 - Video ads: **not verifiable in CI**. YouTube shows "Sign in to confirm you're not a
   bot" to cloud servers, so playback needs your phone or a signed-in session.
