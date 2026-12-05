@@ -7,7 +7,8 @@ Usage:
   fetch_apk.py --url https://example/youtube.apk --out base.apk
 
 With --base the providers are tried in order: the repo's private draft release
-"base-apks" (needs GH_TOKEN), APKPure, APKMirror. Whatever the source, the file
+"base-apks" (needs GH_TOKEN), then APKMirror. (APKPure/Uptodown sit behind
+Cloudflare challenges and APKMirror rate-limits CI IPs, hence the draft release.) Whatever the source, the file
 is rejected unless its v2/v3 signing certificate is YouTube's official one, and
 with --base it must also match the pinned sha256.
 """
@@ -117,16 +118,6 @@ def from_draft_release(version, out):
         raise FetchError(f"draft release: {r.stderr.decode().strip()[-200:]}")
 
 
-def from_apkpure(pkg, code, out):
-    for host in ("d.apkpure.com", "d.apkpure.net"):
-        try:
-            curl(f"https://{host}/b/APK/{pkg}?versionCode={code}", out=out)
-            return
-        except FetchError as e:
-            last = e
-    raise last
-
-
 def from_apkmirror(version, out):
     link, ref = apkmirror_link(version)
     curl(link, out=out, referer=ref)
@@ -164,7 +155,6 @@ def main():
         b = json.load(open(a.base))
         attempts = [
             ("draft-release", lambda: from_draft_release(b["version"], a.out), b["sha256"]),
-            ("apkpure", lambda: from_apkpure(b["package"], b["versionCode"], a.out), b["sha256"]),
             ("apkmirror", lambda: from_apkmirror(b["version"], a.out), b["sha256"]),
         ]
     for name, fn, sha in attempts:

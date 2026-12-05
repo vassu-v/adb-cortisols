@@ -36,11 +36,11 @@ jobs:
         run: python3 tubeclean/scripts/fetch_apk.py --base tubeclean/youtube/base.json --out base.apk
       - name: Decompile
         run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
-      - name: Pack
+      - name: Pack (filtered)
         run: |
-          cd yt
-          zip -qr -9 ../dump.zip smali* AndroidManifest.xml apktool.yml res/values/public.xml res/values/strings.xml res/xml
-          ls -la ../dump.zip
+          python3 tubeclean/scripts/filter_smali.py yt sel             'slotAdapter|SlotAdapter|TriggerBundle|AdBreak|adBreak|InstreamAd|PlayerBytes|ad_slot|AdSlot'             '"com\.google\.android\.gms"|GooglePlayServices|Google Play services|com\.google\.android\.gsf'             '(?i)kids.{0,20}onboard|KidsFlow|unicorn'             '"[^"]*\.eml[|"]|Element missing|ComponentContext;->|litho.{0,40}(path|identifier)'             '(?i)"[^"]*(ad_badge|promoted|statement_banner|_ad_|ads_|carousel_ad|shopping)'
+          cp yt/AndroidManifest.xml yt/apktool.yml sel/
+          cd sel && zip -qr -9 ../dump.zip . && ls -la ../dump.zip
       - uses: actions/upload-artifact@v4
         with:
           name: yt-smali
