@@ -202,6 +202,8 @@ class PatcherTests(unittest.TestCase):
                          "content://app.revanced.android.gms.phenotype/")
         self.assertEqual(gmscore.rewrite("com.google.android.youtube.fileprovider", smap),
                          "app.revanced.android.youtube.fileprovider")
+        self.assertEqual(gmscore.rewrite("com.google", smap), "app.revanced")
+        self.assertIsNone(gmscore.rewrite("com.google.work", smap))
         # class names and intent actions are left alone
         self.assertIsNone(gmscore.rewrite("com.google.android.gms.phenotype.service.START", smap))
         self.assertIsNone(gmscore.rewrite("com.google.android.gms.common.api.GoogleApiActivity", smap))

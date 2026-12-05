@@ -87,7 +87,7 @@ jobs:
             echo "KEY_NOTE=WARNING: throwaway signing key - uninstall before installing a later build." >> "$GITHUB_ENV"
           fi
           OUT="YouTube-tubeclean-${YT_VERSION}.apk"
-          KS_PASS="$KS_PASS" "$BT/apksigner" sign --ks ks.p12 --ks-type PKCS12 --ks-key-alias tubeclean \
+          KS_PASS="$KS_PASS" "$BT/apksigner" sign --v2-signing-enabled true --v3-signing-enabled true --ks ks.p12 --ks-type PKCS12 --ks-key-alias tubeclean \
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$OUT" aligned.apk
           rm -f ks.p12
           "$BT/apksigner" verify --print-certs "$OUT" | head -3

@@ -37,5 +37,14 @@
     "com.google.org.microg.gms.EXTENDED_ACCESS",
     "com.google.org.microg.gms.PROVISION",
     "com.google.org.microg.gms.STATUS_BROADCAST"
-  ]
+  ],
+  "account_types": [
+    [
+      "com.google",
+      "app.revanced"
+    ]
+  ],
+  "_notes": {
+    "account_types": "GmsCore's GoogleLoginService registers accountType=\"app.revanced\" (play-services-core/res/xml/authenticator.xml). com.google.work stays unchanged."
+  }
 }

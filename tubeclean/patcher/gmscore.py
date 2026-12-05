@@ -44,6 +44,11 @@ def build_string_map(own_names: set[str]) -> dict[str, str]:
         out["content://" + a] = "content://" + to_gmscore(a)
     for p in m["permissions"]:
         out[p] = to_gmscore(p)
+    # Google account type: GmsCore's authenticator is registered as "app.revanced".
+    # Without this, AccountManager.addAccount("com.google") finds no authenticator
+    # and sign-in silently does nothing.
+    for old, new in m.get("account_types", []):
+        out[old] = new
     for n in own_names:
         out[n] = NEW_PACKAGE + n[len(STOCK_PACKAGE):]
         out["content://" + n] = "content://" + out[n]

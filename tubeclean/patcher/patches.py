@@ -102,8 +102,28 @@ def kids_onboarding(idx: Index, report) -> None:
     report.ok("gmscore", f"kids-onboarding exit removed ({removed} call(s))")
 
 
+# Primes (Google's internal perf telemetry) deliberately crashes the app
+# ("CrashOnBadPrimesConfiguration") when it sees activity lifecycle events
+# before it was initialised - which happens with the renamed package when a
+# youtube.com link cold-starts UrlActivity. The check only logs or crashes, so
+# skip it. Telemetry-only; no behaviour or UI change.
+PRIMES_CHECK = Fingerprint(
+    name="primes lifecycle crash check",
+    strings=["Primes did not observe lifecycle events in the expected order. %s is not initializing in Application#onCreate"],
+    returns="V",
+    params=[],
+)
+
+
+def primes_check(idx: Index, report) -> None:
+    (m,) = PRIMES_CHECK.find(idx)
+    m.insert_at_start("return-void")
+    report.ok("stability", f"Primes bad-configuration crash disabled: {m.ref}")
+
+
 ALL = [
     ("video-ads", video_ads),
     ("gms-checks", gms_checks),
     ("kids-onboarding", kids_onboarding),
+    ("primes-check", primes_check),
 ]
