@@ -6,7 +6,7 @@ name: tubeclean YouTube
 on:
   push:
     branches: [main, tubeclean]
-    paths: ["tubeclean/**", ".github/workflows/tubeclean.yml"]
+    paths: ["tubeclean/**", "!tubeclean/**/*.md", ".github/workflows/tubeclean.yml"]
   workflow_dispatch:
     inputs:
       apk_url:
