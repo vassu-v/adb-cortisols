@@ -3,7 +3,7 @@
 A re-signed YouTube cannot talk to real Google Play services (signature
 mismatch), and cannot share a package name with the stock app. So:
 
-1. Rename the package (apktool's renameManifestPackage) and every
+1. Rename the package (manifest package=, resources keep the stock name) and every
    authority / permission YouTube declares under its own name, so the patched
    app installs next to stock YouTube.
 2. Point Google-services lookups at GmsCore: the GMS package name and the
@@ -97,17 +97,33 @@ def patch_manifest(root: str, smap: dict[str, str]) -> list[str]:
     return log
 
 
-def patch_apktool_yml(root: str) -> None:
-    """Rename the package at link time (aapt rename-manifest-package)."""
-    path = os.path.join(root, "apktool.yml")
-    y = open(path, encoding="utf-8").read()
-    if "renameManifestPackage:" in y:
-        y = re.sub(r"renameManifestPackage:.*", f"renameManifestPackage: {NEW_PACKAGE}", y)
-    elif "packageInfo:" in y:
-        y = y.replace("packageInfo:", f"packageInfo:\n  renameManifestPackage: {NEW_PACKAGE}", 1)
+def rename_package(root: str) -> None:
+    """New manifest package, but keep the resource table named after the stock one.
+
+    apktool 3 has no renameManifestPackage; instead we set package= directly and
+    pin resourcesInfo.packageName, which apktool hands to aapt2 as
+    --rename-resources-package (so resources keep their original package).
+    All component names in YouTube's manifest are fully qualified, so the
+    package attribute change does not move any class.
+    """
+    mpath = os.path.join(root, "AndroidManifest.xml")
+    text = open(mpath, encoding="utf-8").read()
+    if re.search(r'android:name="\.', text):
+        raise RuntimeError("manifest has relative component names; package rename would break them")
+    text, n = re.subn(r'(<manifest\b[^>]*\bpackage=")%s(")' % re.escape(STOCK_PACKAGE), r"\g<1>%s\2" % NEW_PACKAGE, text, count=1)
+    if n != 1:
+        raise RuntimeError("manifest package attribute not found")
+    open(mpath, "w", encoding="utf-8", newline="\n").write(text)
+
+    ypath = os.path.join(root, "apktool.yml")
+    y = open(ypath, encoding="utf-8").read()
+    if re.search(r"^  packageName:", y, re.M):
+        y = re.sub(r"^  packageName:.*$", f"  packageName: {STOCK_PACKAGE}", y, flags=re.M)
+    elif re.search(r"^resourcesInfo:", y, re.M):
+        y = re.sub(r"^resourcesInfo:\n", f"resourcesInfo:\n  packageName: {STOCK_PACKAGE}\n", y, count=1, flags=re.M)
     else:
-        y += f"\npackageInfo:\n  renameManifestPackage: {NEW_PACKAGE}\n"
-    open(path, "w", encoding="utf-8", newline="\n").write(y)
+        raise RuntimeError("apktool.yml has no resourcesInfo section (apktool version changed?)")
+    open(ypath, "w", encoding="utf-8", newline="\n").write(y)
 
 
 def patch_code_strings(idx: Index, smap: dict[str, str]) -> int:
@@ -134,7 +150,7 @@ def apply(root: str, idx: Index, report) -> None:
     smap = build_string_map(own)
     for line in patch_manifest(root, smap):
         report.detail("gmscore", line)
-    patch_apktool_yml(root)
+    rename_package(root)
     n = patch_code_strings(idx, smap)
     if n == 0:
         raise RuntimeError("gmscore: no GMS strings found in code - fingerprint drift?")
