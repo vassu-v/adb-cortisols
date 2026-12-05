@@ -37,6 +37,12 @@ A wait-for-device
 if [ -n "${GMSCORE_APK:-}" ]; then A install -r "$GMSCORE_APK" || { echo "::error::GmsCore install failed"; exit 1; }; fi
 A install -r "$APK" || { echo "::error::install failed"; exit 1; }
 A shell pm list permissions -g >/dev/null 2>&1
+# GmsCore must have been started once, or Android will not bind its account authenticator.
+A shell monkey -p "$GMS" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+sleep 12; shot gmscore-first-run
+A shell input keyevent KEYCODE_HOME
+A shell dumpsys account > "$OUT/dumpsys-account.txt" 2>&1 || true
+grep -n "com.google" "$OUT/dumpsys-account.txt" | head -5
 A logcat -c
 
 echo "== launch"
