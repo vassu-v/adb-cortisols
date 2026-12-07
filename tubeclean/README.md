@@ -49,7 +49,14 @@ Get-Content D:\editnstuff\keys\tubeclean.pass.txt | gh secret set TUBECLEAN_KEYS
 
 Without them, CI signs with a throwaway key and says so in the release notes.
 
-## Install (Redmi 6 / MIUI, non-root)
+## Install
+
+Every release attaches **both** APKs (YouTube Clean and the GmsCore build it was tested with).
+GmsCore/microG is not on the Play Store; its official source is
+https://github.com/ReVanced/GmsCore/releases. The step-by-step guide shown in each
+release is [INSTALL.md](INSTALL.md), including the MIUI settings sign-in needs.
+
+### Notes for Redmi 6 / MIUI, non-root
 
 MIUI blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`), so push the APK and install from the phone:
 

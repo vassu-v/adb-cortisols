@@ -17,6 +17,12 @@ on:
         type: boolean
         default: true
 
+env:
+  # GmsCore (microG) the build is tested with; attached to every release.
+  GMSCORE_TAG: v0.3.13.2.250932
+  GMSCORE_FILE: app.revanced.android.gms-250932004-signed.apk
+  GMSCORE_SHA256: 62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65
+
 permissions:
   contents: write # read the private draft base release, publish releases
 
@@ -137,8 +143,8 @@ jobs:
         with: { name: tubeclean-youtube, path: out }
       - name: Fetch GmsCore (runtime dependency, pinned)
         run: |
-          curl -sSLf -o gmscore.apk "https://github.com/ReVanced/GmsCore/releases/download/v0.3.13.2.250932/app.revanced.android.gms-250932004-signed.apk"
-          echo "62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65  gmscore.apk" | sha256sum -c
+          curl -sSLf -o gmscore.apk "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
+          echo "${GMSCORE_SHA256}  gmscore.apk" | sha256sum -c
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -166,14 +172,22 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tubeclean/INSTALL.md, sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v4
         with: { name: tubeclean-youtube, path: out }
+      - name: Fetch GmsCore (attached for convenience, pinned + hash-checked)
+        run: |
+          curl -sSLf -o "out/${GMSCORE_FILE}" "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
+          echo "${GMSCORE_SHA256}  out/${GMSCORE_FILE}" | sha256sum -c
       - name: Publish dated release
         run: |
-          APK=$(ls out/*.apk)
+          APK=$(ls out/YouTube-tubeclean-*.apk)
           VER=$(basename "$APK" .apk | sed 's/^YouTube-tubeclean-//')
           DAY=$(date -u +%Y-%m-%d)
           N=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"yt-$DAY-r\"))] | length")
           TAG="yt-$DAY-r$((N + 1))"
-          gh release create "$TAG" "$APK" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title "YouTube ${VER} ad-free ($TAG)" --notes-file out/notes.md
+          { cat tubeclean/INSTALL.md; echo; echo "---"; echo; cat out/notes.md; } > release-notes.md
+          gh release create "$TAG" "$APK" "out/${GMSCORE_FILE}" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "YouTube ${VER} ad-free ($TAG)" --notes-file release-notes.md
           echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"
