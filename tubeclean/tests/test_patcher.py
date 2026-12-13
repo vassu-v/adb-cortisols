@@ -208,6 +208,20 @@ class PatcherTests(unittest.TestCase):
         self.assertIsNone(gmscore.rewrite("com.google.android.gms.phenotype.service.START", smap))
         self.assertIsNone(gmscore.rewrite("com.google.android.gms.common.api.GoogleApiActivity", smap))
 
+    def test_rename_keeps_resource_table_in_sync(self):
+        """Icons are looked up via getPackageName(); the table must not keep the stock name."""
+        import gmscore
+        root = tree({
+            "AndroidManifest.xml": '<manifest package="com.google.android.youtube"><application/></manifest>',
+            "apktool.yml": "version: 3.0.3\nresourcesInfo:\n  packageId: 127\n",
+        })
+        self.roots = getattr(self, "roots", []) + [root]
+        gmscore.rename_package(root)
+        m = open(os.path.join(root, "AndroidManifest.xml"), encoding="utf-8").read()
+        y = open(os.path.join(root, "apktool.yml"), encoding="utf-8").read()
+        self.assertIn('package="app.revanced.android.youtube"', m)
+        self.assertNotIn("com.google.android.youtube", y)
+
     def test_relabel(self):
         import gmscore
         root = tree({"AndroidManifest.xml": (
