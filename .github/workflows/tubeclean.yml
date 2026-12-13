@@ -185,6 +185,8 @@ jobs:
           echo "${GMSCORE_SHA256}  out/${GMSCORE_FILE}" | sha256sum -c
       - name: Publish dated release
         run: |
+          # Only builds signed with the permanent key may be released, or updates break.
+          grep -q "Signed with the stable tubeclean key" out/notes.md || { echo "::error::refusing to release a throwaway-signed build (set TUBECLEAN_KEYSTORE_* secrets)"; exit 1; }
           APK=$(ls out/YouTube-tubeclean-*.apk)
           VER=$(basename "$APK" .apk | sed 's/^YouTube-tubeclean-//')
           DAY=$(date -u +%Y-%m-%d)
