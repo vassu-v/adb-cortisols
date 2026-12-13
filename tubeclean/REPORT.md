@@ -15,8 +15,8 @@
 | | |
 |---|---|
 | File | `D:\editnstuff\tubeclean-apk\YouTube-tubeclean-20.47.62.apk` |
-| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-13-r1 |
-| sha256 | `ce2fb8b3932a4d63b2ddec5da422f5e2318c62af6e8c01eaf4e64824c5bee15e` |
+| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-13-r2 |
+| sha256 | `b2f36ba05facf46a0cf1bd14580a63adc8f0e4f6fef9ef0c042273e7f7488976` |
 | Runs on | Android 9 and newer. All CPU types (arm64, armeabi-v7a/Redmi 6, x86, x86_64) |
 | Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
 | Needs | GmsCore v0.3.13.2 (`app.revanced.android.gms`) installed **and opened once** |
@@ -78,16 +78,11 @@ Keep GmsCore installed and allowed in the background. YouTube keeps asking it fo
 fresh tokens and notifications while you're signed in. You never have to open it yourself.
 
 ## Things you need to know / do
-1. **Signing key (one-time, important for updates).** This APK is signed with a
-   *throwaway* CI key, because I'm not allowed to add GitHub secrets. Add the
-   stable key once, and every build after that installs as an update:
-   ```powershell
-   [Convert]::ToBase64String([IO.File]::ReadAllBytes("D:\editnstuff\keys\tubeclean.p12")) | gh secret set TUBECLEAN_KEYSTORE_B64 -R vassu-v/adb-cortisols
-   ```
-   ```powershell
-   Get-Content D:\editnstuff\keys\tubeclean.pass.txt | gh secret set TUBECLEAN_KEYSTORE_PASS -R vassu-v/adb-cortisols
-   ```
-   After that you'll uninstall this throwaway-signed build once. Back up `D:\editnstuff\keys\`.
+1. **Signing key: done (2026-12-13).** Every build is now signed with the permanent key
+   (cert SHA-256 `b2ecc967…1d016e`), so new releases install as normal updates. CI refuses to
+   publish a release without it. Builds before `yt-2026-12-13-r2` used throwaway keys, so
+   uninstall those once. Keep a backup of `D:\editnstuff\keys\`: losing it means a
+   one-time reinstall later.
 2. **YouTube version is pinned at 20.47.62**, the last release that supports Android 9
    with 32-bit (Redmi 6). Newer releases need Android 10+.
 3. **Getting new builds:** push to `tubeclean` with `[release]` in the commit message,
