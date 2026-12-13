@@ -100,6 +100,9 @@ jobs:
           "$BT/aapt2" dump badging "$OUT" | grep -E "^(package|sdkVersion|native-code|application-label:)"
           "$BT/aapt2" dump badging "$OUT" | grep -q "name='app.revanced.android.youtube'"
           "$BT/aapt2" dump badging "$OUT" | grep -q "^application-label:'YouTube Clean'"
+          # Resource table must follow the new package, or getIdentifier(name, type, getPackageName())
+          # returns 0 and server-driven icons disappear.
+          "$BT/aapt2" dump resources "$OUT" | grep -m1 "^Package name=" | tee /dev/stderr | grep -q "name=app.revanced.android.youtube"
           echo "OUT=$OUT" >> "$GITHUB_ENV"
 
       - name: Security check (no new permissions, valid signature)

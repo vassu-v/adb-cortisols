@@ -57,7 +57,14 @@ A shell input swipe 160 500 160 150 300; sleep 8; shot search-scrolled
 echo "== watch page"
 A shell am start -a android.intent.action.VIEW -d "https://www.youtube.com/watch?v=jNQXAC9IVRw" "$PKG" >/dev/null
 sleep 20; shot watch-20s
-sleep 20; shot watch-40s
+tap '^Cancel$' >/dev/null 2>&1 || true   # YouTube's "confirm you're not a bot" (datacenter IP)
+sleep 6; shot watch-actions
+echo "== shorts"
+A shell input keyevent KEYCODE_BACK; sleep 2
+A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6
+tap '^Shorts$' || echo "no Shorts tab"
+sleep 20; tap '^Cancel$' >/dev/null 2>&1 || true
+sleep 6; shot shorts
 A shell input keyevent KEYCODE_BACK; sleep 2; A shell input keyevent KEYCODE_BACK; sleep 2
 
 echo "== sign-in flow"

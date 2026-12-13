@@ -137,13 +137,17 @@ def patch_manifest(root: str, smap: dict[str, str]) -> list[str]:
 
 
 def rename_package(root: str) -> None:
-    """New manifest package, but keep the resource table named after the stock one.
+    """Rename the package in the manifest *and* the resource table.
 
-    apktool 3 has no renameManifestPackage; instead we set package= directly and
-    pin resourcesInfo.packageName, which apktool hands to aapt2 as
-    --rename-resources-package (so resources keep their original package).
-    All component names in YouTube's manifest are fully qualified, so the
-    package attribute change does not move any class.
+    YouTube resolves server-driven icons/animations by name with
+    getIdentifier(name, "drawable", context.getPackageName()). Android matches
+    that package against the resource table's package name, so the table must
+    carry the new name too - with the stock name every such lookup returns 0
+    and icons/buttons vanish (seen on device: Shorts and watch-page actions).
+    apktool 3 links the table under the manifest package unless
+    resourcesInfo.packageName is set, so we make sure it isn't pinned to the
+    stock name. Resource IDs are unchanged; all component names in YouTube's
+    manifest are fully qualified, so no class moves.
     """
     mpath = os.path.join(root, "AndroidManifest.xml")
     text = open(mpath, encoding="utf-8").read()
@@ -156,12 +160,10 @@ def rename_package(root: str) -> None:
 
     ypath = os.path.join(root, "apktool.yml")
     y = open(ypath, encoding="utf-8").read()
-    if re.search(r"^  packageName:", y, re.M):
-        y = re.sub(r"^  packageName:.*$", f"  packageName: {STOCK_PACKAGE}", y, flags=re.M)
-    elif re.search(r"^resourcesInfo:", y, re.M):
-        y = re.sub(r"^resourcesInfo:\n", f"resourcesInfo:\n  packageName: {STOCK_PACKAGE}\n", y, count=1, flags=re.M)
-    else:
+    if not re.search(r"^resourcesInfo:", y, re.M):
         raise RuntimeError("apktool.yml has no resourcesInfo section (apktool version changed?)")
+    if re.search(r"^  packageName:", y, re.M):
+        y = re.sub(r"^  packageName:.*$", f"  packageName: {NEW_PACKAGE}", y, flags=re.M)
     open(ypath, "w", encoding="utf-8", newline="\n").write(y)
 
 
