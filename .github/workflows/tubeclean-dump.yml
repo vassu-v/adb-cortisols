@@ -38,7 +38,7 @@ jobs:
         run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
       - name: Pack (filtered)
         run: |
-          python3 tubeclean/scripts/filter_smali.py yt sel 'Primes did not observe lifecycle|is not initializing in Application#onCreate|"com\.google\.android\.youtube"'
+          python3 tubeclean/scripts/filter_smali.py yt sel 'Landroid/content/res/Resources;->getIdentifier\(' 'yt_outline_|yt_fill_|"drawable"'
           cp yt/AndroidManifest.xml yt/apktool.yml sel/
           cd sel && zip -qr -9 ../dump.zip . && ls -la ../dump.zip
       - uses: actions/upload-artifact@v4
