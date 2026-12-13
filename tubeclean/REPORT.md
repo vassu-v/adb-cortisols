@@ -15,8 +15,8 @@
 | | |
 |---|---|
 | File | `D:\editnstuff\tubeclean-apk\YouTube-tubeclean-20.47.62.apk` |
-| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-05-r2 |
-| sha256 | `6f7d501e15e2168e02505464fea0e22861cc9b2447ccdca6a5e5c782cc19b422` |
+| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-13-r1 |
+| sha256 | `ce2fb8b3932a4d63b2ddec5da422f5e2318c62af6e8c01eaf4e64824c5bee15e` |
 | Runs on | Android 9 and newer. All CPU types (arm64, armeabi-v7a/Redmi 6, x86, x86_64) |
 | Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
 | Needs | GmsCore v0.3.13.2 (`app.revanced.android.gms`) installed **and opened once** |
@@ -62,6 +62,20 @@ changes rather than shipping a half-working APK.
 - Sign-in: YouTube → account picker → **GmsCore LoginActivity** reached.
 - Video ads: **not verifiable in CI**. YouTube shows "Sign in to confirm you're not a
   bot" to cloud servers, so playback needs your phone or a signed-in session.
+
+## Fixed 2026-12-13: missing icons / buttons
+On the phone, Shorts showed counts without icons and the watch page lost its action
+buttons. Cause: the patcher kept the resource table named `com.google.android.youtube`
+while the app is `app.revanced.android.youtube`. YouTube loads server-driven icons with
+`getIdentifier(name, "drawable", getPackageName())`, which then always failed. The table
+now follows the new package, and CI checks it on every build. The ad filter was not
+involved: in every test it only removed ad layouts.
+CI can't show the watch-page buttons, because YouTube's bot check blocks cloud IPs, so
+please confirm on the phone.
+
+## GmsCore after login
+Keep GmsCore installed and allowed in the background. YouTube keeps asking it for
+fresh tokens and notifications while you're signed in. You never have to open it yourself.
 
 ## Things you need to know / do
 1. **Signing key (one-time, important for updates).** This APK is signed with a
