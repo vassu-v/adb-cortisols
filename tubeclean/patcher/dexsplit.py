@@ -17,7 +17,8 @@ FIELD_REF = re.compile(r"(L[^;\s()]+;)->([\w$-]+):(\S+)")
 
 
 def _refs(path: str) -> tuple[set, set]:
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
     cls = re.search(r"^\.class .*?(L\S+;)$", text, re.M).group(1)
     methods, fields = set(), set()
     for m in re.finditer(r"^\.method .*?([\w$<>-]+\([^)]*\)\S+)$", text, re.M):

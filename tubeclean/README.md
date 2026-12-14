@@ -6,7 +6,7 @@ are removed, plus the minimum needed to run re-signed without root (GmsCore).
 
 | | |
 |---|---|
-| Base | YouTube **20.47.62** (last universal APK with armeabi-v7a, Android 9+) |
+| Base | YouTube **21.49.128** (Android 10+), plus **20.47.62** for Android 9 (`-android9.apk`) |
 | Package | `app.revanced.android.youtube`, label "YouTube Clean" (installs next to stock YouTube) |
 | Needs | [GmsCore](https://github.com/ReVanced/GmsCore/releases) (`app.revanced.android.gms`) for sign-in |
 | Builds | GitHub Actions: `.github/workflows/tubeclean.yml` |
@@ -61,7 +61,7 @@ release is [INSTALL.md](INSTALL.md), including the MIUI settings sign-in needs.
 MIUI blocks `adb install` (`INSTALL_FAILED_USER_RESTRICTED`), so push the APK and install from the phone:
 
 ```powershell
-D:\editnstuff\tools\platform-tools\adb.exe push YouTube-tubeclean-20.47.62.apk /sdcard/Download/
+D:\editnstuff\tools\platform-tools\adb.exe push YouTube-tubeclean-21.49.128.apk /sdcard/Download/
 ```
 
 1. Install GmsCore first and open it once.

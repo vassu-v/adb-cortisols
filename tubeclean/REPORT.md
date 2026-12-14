@@ -1,6 +1,12 @@
-# tubeclean: status report (2026-12-05)
+# tubeclean: status report (updated 2026-12-14)
 
 ## Bottom line
+- **Now built on the newest YouTube, 21.49.128 (Android 10+).** YouTube had started asking
+  for an update. A second APK built on 20.47.62 is still released for Android 9 phones
+  such as the Redmi 6. Both are tested on emulators (Android 11 and Android 9) on every build.
+- **Premium promo pop-ups are blocked.** The bottom cards ("Try YouTube Premium", trials,
+  feature promos) never show. Pause-screen ads use the same ad-slot system that is
+  already switched off (not verifiable in CI, see below).
 - **The ad-free YouTube APK is built, signed and tested on an Android 9 emulator.**
   It launches, browses, blocks ads and reaches Google sign-in with no crashes.
 - **Google login was broken before because of an account-type mismatch, now fixed.**
@@ -14,10 +20,9 @@
 ## The APK
 | | |
 |---|---|
-| File | `D:\editnstuff\tubeclean-apk\YouTube-tubeclean-20.47.62.apk` |
-| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-13-r2 |
-| sha256 | `b2f36ba05facf46a0cf1bd14580a63adc8f0e4f6fef9ef0c042273e7f7488976` |
-| Runs on | Android 9 and newer. All CPU types (arm64, armeabi-v7a/Redmi 6, x86, x86_64) |
+| Files | `YouTube-tubeclean-21.49.128.apk` (Android 10+) and `YouTube-tubeclean-20.47.62-android9.apk` (Android 9) |
+| Release | latest `yt-…` release on https://github.com/vassu-v/adb-cortisols/releases |
+| Runs on | Both include all CPU types (arm64, armeabi-v7a, x86, x86_64) |
 | Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
 | Needs | GmsCore v0.3.13.2 (`app.revanced.android.gms`) installed **and opened once** |
 | Built by | GitHub Actions on branch `tubeclean` of vassu-v/adb-cortisols |
@@ -36,6 +41,7 @@
 | Change | Why |
 |---|---|
 | Ad slots never trigger | No pre/mid/post-roll video ads, overlays, surveys or companion slots |
+| Promo mealbar cards never shown | The bottom pop-ups for YouTube Premium, free trials and other promos |
 | Ad layouts → empty | Feed, search and shelf ads (display carousels, grid ads, promoted, shopping) collapse to nothing. 13 blocked on one search page in the test |
 | GmsCore redirect | Google services, accounts, push and settings go to GmsCore instead of Google Play services |
 | Account type `com.google` → `app.revanced` | **The login fix** |
@@ -83,14 +89,33 @@ fresh tokens and notifications while you're signed in. You never have to open it
    publish a release without it. Builds before `yt-2026-12-13-r2` used throwaway keys, so
    uninstall those once. Keep a backup of `D:\editnstuff\keys\`: losing it means a
    one-time reinstall later.
-2. **YouTube version is pinned at 20.47.62**, the last release that supports Android 9
-   with 32-bit (Redmi 6). Newer releases need Android 10+.
+2. **YouTube versions are pinned** in `tubeclean/youtube/base.json` (newest, 21.49.128) and
+   `base-android9.json` (20.47.62, the last one for Android 9). To move to a newer YouTube:
+   upload its Google-signed universal APK to the private `base-apks` draft release and
+   update the version and hash in `base.json`. APKMirror blocks GitHub's servers, so CI
+   can't fetch new versions on its own.
 3. **Getting new builds:** push to `tubeclean` with `[release]` in the commit message,
    or run the workflow manually once it's on `main`. Releases are tagged
    `yt-YYYY-MM-DD-rN`.
 4. Work lives on branch **`tubeclean`**, not merged to `main`.
 
+## 2026-12-14: newest YouTube + promo pop-ups
+- 21.49.128 needed three fixes: the empty-element class lost its constructor (the patcher
+  adds one), the kids-onboarding log call changed shape, and the new `<memory-budget>`
+  manifest hint can't be rebuilt by apktool (dropped; it is only a hint).
+- Its code files sit right at Android's 64K-method-per-file limit. After patching, the
+  patcher moves classes into extra code files when needed (`patcher/dexsplit.py`).
+  Android loads these natively.
+- Each build logs every UI element name once (`adb logcat -s tubeclean.seen`), so new
+  ad or promo layouts can be found and added quickly.
+- Pause ads: YouTube schedules them as an ad-break slot
+  (`OPPORTUNITY_TYPE_PAUSE_AD_BREAK…`), the same system our video-ad patch shuts off.
+  CI can't play videos (bot check), so please confirm on the phone.
+
 ## Open items
+- Premium promos inside the feed or the You tab (as opposed to pop-ups) only show to
+  signed-in users. If one shows, run `adb logcat -s tubeclean.seen` and add its name to
+  the filter.
 - First real-phone test on the Redmi 6, including the actual Google sign-in and video ads.
 - Tune the ad-layout list from `adb logcat -s tubeclean` if any ad or false positive shows up.
 - The small blank strip where a collapsed ad was at the top of search results.

@@ -12,9 +12,13 @@ Notes for whoever (human or agent) works on this next.
   No Claude co-author trailers.
 
 ## Why things are the way they are
-- **Base 20.47.62**: the device is a Redmi 6 (cereus, Android 9, armeabi-v7a). Later
-  YouTube is Android 10+ or arm64-only bundles. Check minSdk/arch before bumping
-  `youtube/base.json`. APKMirror's release page shows both.
+- **Two bases**: `youtube/base.json` = newest YouTube (21.49.128, universal APK, Android 10+);
+  `youtube/base-android9.json` = 20.47.62, the last one for Android 9 (Redmi 6: cereus,
+  armeabi-v7a). CI builds both (matrix); the release ships both. Bump only `base.json`.
+  Pick APKMirror's "APK … universal … nodpi" variant, never a BUNDLE.
+- **dexsplit**: 21.x dex files are at the 64K reference limit, so `patcher/dexsplit.py`
+  moves classes into new `smali_classesN` dirs after patching. Its ref count is an
+  over-estimate, so it splits more than strictly needed; that is harmless.
 - **Draft release `base-apks`**: APKMirror returns 429 to GitHub runners. APKPure/Uptodown
   are behind Cloudflare challenges (and we don't bypass bot checks). To add a base,
   upload `youtube-<ver>.apk` to that draft release (`gh release upload base-apks …`)
@@ -23,9 +27,10 @@ Notes for whoever (human or agent) works on this next.
   filtered dump (`tubeclean-dump.yml` + `scripts/filter_smali.py`). It's about 2.5 MB and keeps only
   files that match the regexes you pass, so add regexes rather than dumping everything.
 
-## How the patches find their targets (20.47.62 names in brackets)
+## How the patches find their targets (20.47.62 names in brackets; 21.49 names differ)
 | Patch | Anchor | Target |
 |---|---|---|
+| premium-popups | method with `"input_method"` + `isAcceptingText()` + 2x `TextUtils.isEmpty` in the class that uses layout `mealbar` | promo mealbar shouldShow [21.49: `Lkig;->j(Laxau;)Z`] → `return false` |
 | video-ads | `"TriggerBundle doesn't have the required metadata specified by the trigger "` in a `(List)V` method | slot director trigger activation [`Lzcp;->t`] → `return-void` |
 | gms availability | `"Google Play services out of date for "`, static `(Context,I)I` | [`Lqjf;->b`] → `return 0` |
 | gms signature | `"com.android.vending"` + `"com.google.android.gms"`, static `(PackageInfo,Z)Z` | [`Lqjg;->d`] → `return true` |
