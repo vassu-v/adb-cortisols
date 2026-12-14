@@ -22,7 +22,7 @@
 |---|---|
 | Files | `YouTube-tubeclean-21.49.128.apk` (Android 10+) and `YouTube-tubeclean-20.47.62-android9.apk` (Android 9) |
 | Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-14-r2 (Music: ytm-2026-12-14-r1) |
-| sha256 | 21.49.128: `1e70b88b4c5987dd96799bff866b18eb9ee27c52af8695de621b30278f64b638`<br>20.47.62-android9: `76167ffbc2c47331a68ec749888a975a0921c5e6cc36f73d6aaa00c70a3da2ed` |
+| sha256 | listed in each release's notes |
 | Runs on | Both include all CPU types (arm64, armeabi-v7a, x86, x86_64) |
 | Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
 | Needs | GmsCore v0.3.13.2 (`app.revanced.android.gms`) installed **and opened once** |
