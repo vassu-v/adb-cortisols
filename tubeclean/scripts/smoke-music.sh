@@ -61,7 +61,7 @@ echo "== sign-in flow"
 LOGIN=no
 for i in 1 2 3 4 5 6 7 8; do
   R=$(resumed); echo "resumed: $R"
-  case "$R" in *"$GMS"*|*accounts.google*|*"com.google.android.gms"*) LOGIN=gmscore; break;; esac
+  case "$R" in *"$GMS"*) LOGIN=gmscore; break;; esac   # must be microG, not real Play services
   case "$R" in *"$PKG"*) ;; *) A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6;; esac
   tap '^(Sign in|Add account|Continue|Add)$' >/dev/null 2>&1 || tap '(Account|Sign in|profile)' >/dev/null 2>&1 || true
   sleep 7; shot "signin-$i"
