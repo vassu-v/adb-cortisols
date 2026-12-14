@@ -178,6 +178,7 @@ class Index:
         self.root = root
         self.dirs = sorted(d for d in os.listdir(root) if d == "smali" or d.startswith("smali_classes"))
         self.paths: dict[str, str] = {}      # class descriptor -> file path
+        self.touched_dirs: set[str] = set()  # smali dirs with patched or added classes
         for d in self.dirs:
             base = os.path.join(root, d)
             for dp, _, fs in os.walk(base):
@@ -232,6 +233,7 @@ class Index:
             f.write(smali_text)
         self.paths[cls] = d
         self._files.pop(cls, None)
+        self.touched_dirs.add(self.dirs[-1])
         return self.file(cls)
 
     def save_all(self) -> int:
@@ -239,5 +241,6 @@ class Index:
         for f in self._files.values():
             if f.dirty:
                 f.save()
+                self.touched_dirs.add(os.path.relpath(f.path, self.root).replace("\\", "/").split("/")[0])
                 n += 1
         return n

@@ -100,6 +100,25 @@ fresh tokens and notifications while you're signed in. You never have to open it
    `yt-YYYY-MM-DD-rN`.
 4. Work lives on branch **`tubeclean`**, not merged to `main`.
 
+## 2026-12-14: YouTube Music Clean
+- Same project, same patcher (`patcher/music.py`, `music/base*.json`), own workflow
+  `.github/workflows/tubeclean-music.yml`, releases tagged `ytm-YYYY-MM-DD-rN` (YouTube stays
+  the repo's "Latest" release).
+- Package `app.revanced.android.apps.youtube.music`, label **"YouTube Music Clean"**; installs
+  next to normal YT Music; signs in through the same microG. Same permanent signing key.
+- Changes: ad slots off, Litho ad layouts emptied, **background play** (the player's
+  `playableInBackground` check always says yes), GmsCore redirect + checks, kids-onboarding
+  exit and Primes crash check removed. Permissions identical to stock.
+- Builds: **latest** = 9.50.51, 64-bit (arm64) only, built on every push. **android9** =
+  9.49.53, the newest 32-bit (armeabi-v7a) build, built only on demand (Actions → "tubeclean
+  YouTube Music" → Run workflow → variant `android9` or `both`).
+- Tested on emulators: launches, no crashes, Sign in opens microG's Google login. Playback
+  and background play can't be checked in CI (needs a signed-in account), so confirm on the phone.
+- Emulator note: the Android 11 image's ARM translator crashes in Music's network library
+  (SIGILL in Cronet). The 64-bit build is tested on Android 14 instead. Not an app problem.
+- **Offline downloads are not possible by patching.** The server only issues offline
+  licences/streams to Premium accounts; unlocking the button would just give failing downloads.
+
 ## 2026-12-14: newest YouTube + promo pop-ups
 - 21.49.128 needed three fixes: the empty-element class lost its constructor (the patcher
   adds one), the kids-onboarding log call changed shape, and the new `<memory-budget>`

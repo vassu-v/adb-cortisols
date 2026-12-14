@@ -4,6 +4,9 @@ YouTube's dex files are packed close to the limit; a few patch references can
 push one over, and smali then fails ("Unsigned short value out of range").
 Android loads any number of classesN.dex natively (API 21+), so classes are
 moved from an overfull smali dir into a new smali_classesN dir.
+
+The reference count here over-estimates, so CI only runs this after a rebuild
+actually failed:  python3 dexsplit.py <decoded_dir>
 """
 from __future__ import annotations
 
@@ -32,11 +35,14 @@ def _refs(path: str) -> tuple[set, set]:
     return methods, fields
 
 
-def rebalance(root: str, log=print) -> int:
+def rebalance(root: str, log=print, only: set[str] | None = None) -> int:
+    """Split over-full dirs. `only`: dirs we changed (untouched dirs came from a valid dex)."""
     dirs = sorted((d for d in os.listdir(root) if d == "smali" or d.startswith("smali_classes")),
                   key=lambda d: 1 if d == "smali" else int(d[len("smali_classes"):]))
     moved_total = 0
     for d in list(dirs):
+        if only is not None and d not in only:
+            continue
         files = []
         for dp, _, fs in os.walk(os.path.join(root, d)):
             files += [os.path.join(dp, f) for f in fs if f.endswith(".smali")]
@@ -71,3 +77,8 @@ def rebalance(root: str, log=print) -> int:
         log(f"dexsplit: {d} over the 64K limit; moved {len(move)} classes to {new} (now {m} methods, {f} fields)")
         moved_total += len(move)
     return moved_total
+
+
+if __name__ == "__main__":
+    import sys
+    print(f"moved {rebalance(sys.argv[1])} classes")

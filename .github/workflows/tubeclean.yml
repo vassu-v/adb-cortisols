@@ -81,7 +81,14 @@ jobs:
           echo "YT_VERSION=$VER" >> "$GITHUB_ENV"
 
       - name: Rebuild
-        run: java -Xmx6g -jar apktool.jar b -f -o unsigned.apk yt
+        # If a dex goes over the 64K reference limit, move classes to a new dex and retry.
+        run: |
+          java -Xmx6g -jar apktool.jar b -f -o unsigned.apk yt 2>&1 | tee build.log || true
+          if [ ! -s unsigned.apk ] && grep -q "out of range" build.log; then
+            python3 tubeclean/patcher/dexsplit.py yt
+            java -Xmx6g -jar apktool.jar b -f -o unsigned.apk yt
+          fi
+          test -s unsigned.apk
 
       - name: Align and sign
         env:

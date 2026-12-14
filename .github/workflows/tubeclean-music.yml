@@ -1,7 +1,7 @@
 name: tubeclean YouTube Music
 
 # Builds an ad-free YouTube Music (non-root, needs GmsCore) with background play.
-#   push                 -> latest build (64-bit, tubeclean/music/base.json); "[release]" in the message publishes it
+#   push                 -> latest build (64-bit, tubeclean/music/base.json); "[release-music]" in the message publishes it
 #   workflow_dispatch    -> choose latest / android9 (32-bit, Android 9) / both, optional release
 on:
   push:
@@ -97,7 +97,14 @@ jobs:
           echo "YTM_VERSION=$VER" >> "$GITHUB_ENV"
 
       - name: Rebuild
-        run: java -Xmx6g -jar apktool.jar b -f -o unsigned.apk ytm
+        # If a dex goes over the 64K reference limit, move classes to a new dex and retry.
+        run: |
+          java -Xmx6g -jar apktool.jar b -f -o unsigned.apk ytm 2>&1 | tee build.log || true
+          if [ ! -s unsigned.apk ] && grep -q "out of range" build.log; then
+            python3 tubeclean/patcher/dexsplit.py ytm
+            java -Xmx6g -jar apktool.jar b -f -o unsigned.apk ytm
+          fi
+          test -s unsigned.apk
 
       - name: Align and sign
         env:
@@ -198,7 +205,7 @@ jobs:
 
   release:
     needs: [plan, build, smoke]
-    if: inputs.release == true || contains(github.event.head_commit.message, '[release]')
+    if: inputs.release == true || contains(github.event.head_commit.message, '[release-music]')
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -216,7 +223,7 @@ jobs:
           for n in out/notes-*.md; do
             grep -q "Signed with the stable tubeclean key" "$n" || { echo "::error::refusing to release a throwaway-signed build ($n)"; exit 1; }
           done
-          VER=$(ls out/YouTubeMusic-tubeclean-*.apk | head -1 | xargs basename | sed -E 's/^YouTubeMusic-tubeclean-//; s/(-android9)?\.apk$//')
+          VER=$(ls out/YouTubeMusic-tubeclean-*.apk | sort | tail -1 | xargs basename | sed -E 's/^YouTubeMusic-tubeclean-//; s/(-android9)?\.apk$//')
           DAY=$(date -u +%Y-%m-%d)
           N=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"ytm-$DAY-r\"))] | length")
           TAG="ytm-$DAY-r$((N + 1))"

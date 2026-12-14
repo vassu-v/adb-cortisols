@@ -16,7 +16,6 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import dexsplit  # noqa: E402
 import gmscore  # noqa: E402
 import litho  # noqa: E402
 import patches  # noqa: E402
@@ -72,8 +71,6 @@ def main() -> int:
             failed.append(name)
     n = idx.save_all()
     print(f"{n} smali files written in {time.time() - t0:.0f}s")
-    if dexsplit.rebalance(a.root):
-        report.lines.append("- [x] **dex**: an over-full dex was split (64K reference limit)")
     if a.report:
         with open(a.report, "w", encoding="utf-8") as f:
             f.write("## tubeclean patch report\n\n" + "\n".join(report.lines) + "\n")

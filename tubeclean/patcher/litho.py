@@ -141,7 +141,7 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
 
 # Logs each element identifier the first time it is seen (logcat tag "tubeclean.seen"),
 # so new ad/upsell templates can be found with: adb logcat -s tubeclean.seen
-.method private static seen(Ljava/lang/String;Ljava/lang/String;)V
+.method private static seen(Ljava/lang/String;Ljava/lang/CharSequence;)V
     .locals 3
     if-eqz p0, :done
     sget-object v0, {HELPER}->SEEN:Ljava/util/concurrent/ConcurrentHashMap;
@@ -153,7 +153,7 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
     invoke-virtual {{v1, p0}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     const-string v2, " @ "
     invoke-virtual {{v1, v2}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    invoke-virtual {{v1, p1}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {{v1, p1}}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;)Ljava/lang/StringBuilder;
     invoke-virtual {{v1}}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v1
     const-string v2, "tubeclean.seen"
@@ -162,12 +162,13 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
     return-void
 .end method
 
-.method private static isAd(Ljava/lang/String;)Z
+# CharSequence so the path StringBuilder is matched in place (no copy per element).
+.method private static isAd(Ljava/lang/CharSequence;)Z
     .locals 2
     if-eqz p0, :no
-    invoke-virtual {{p0}}, Ljava/lang/String;->isEmpty()Z
+    invoke-interface {{p0}}, Ljava/lang/CharSequence;->length()I
     move-result v0
-    if-nez v0, :no
+    if-eqz v0, :no
     sget-object v0, {HELPER}->AD:Ljava/util/regex/Pattern;
     invoke-virtual {{v0, p0}}, Ljava/util/regex/Pattern;->matcher(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;
     move-result-object v0
@@ -183,19 +184,14 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
     .locals 4
     :try_start
     iget-object v0, p0, {ctx}->{ident}:Ljava/lang/String;
-    const/4 v1, 0x0
-    iget-object v2, p0, {ctx}->{path}:Ljava/lang/StringBuilder;
-    if-eqz v2, :no_path
-    invoke-virtual {{v2}}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-    move-result-object v1
-    :no_path
-    invoke-static {{v0}}, {HELPER}->isAd(Ljava/lang/String;)Z
+    iget-object v1, p0, {ctx}->{path}:Ljava/lang/StringBuilder;
+    invoke-static {{v0}}, {HELPER}->isAd(Ljava/lang/CharSequence;)Z
     move-result v3
     if-nez v3, :blocked
-    invoke-static {{v1}}, {HELPER}->isAd(Ljava/lang/String;)Z
+    invoke-static {{v1}}, {HELPER}->isAd(Ljava/lang/CharSequence;)Z
     move-result v3
     if-nez v3, :blocked
-    invoke-static {{v0, v1}}, {HELPER}->seen(Ljava/lang/String;Ljava/lang/String;)V
+    invoke-static {{v0, v1}}, {HELPER}->seen(Ljava/lang/String;Ljava/lang/CharSequence;)V
     :try_end
     .catch Ljava/lang/Throwable; {{:try_start .. :try_end}} :failed
     const/4 v0, 0x0
@@ -209,7 +205,7 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
     invoke-virtual {{v2, v0}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
     const-string v3, " @ "
     invoke-virtual {{v2, v3}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    invoke-virtual {{v2, v1}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {{v2, v1}}, Ljava/lang/StringBuilder;->append(Ljava/lang/CharSequence;)Ljava/lang/StringBuilder;
     invoke-virtual {{v2}}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
     move-result-object v2
     const-string v3, "tubeclean"
