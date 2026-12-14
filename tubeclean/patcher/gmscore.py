@@ -131,6 +131,11 @@ def patch_manifest(root: str, smap: dict[str, str]) -> list[str]:
     text = re.sub(r'\s+android:(requiredSplitTypes|splitTypes)="[^"]*"', "", text)
     text = re.sub(r'\s+android:isSplitRequired="true"', "", text)
     text = re.sub(r'<meta-data android:name="com\.android\.vending\.splits(\.required)?"[^>]*/>', "", text)
+    # <memory-budget> (newer Android memory hint) uses attributes apktool's framework
+    # does not know yet, so aapt2 cannot rebuild it. It is only a hint; drop it.
+    text, n = re.subn(r"<memory-budget\b[^>]*?(?:/>|>.*?</memory-budget>)", "", text, flags=re.S)
+    if n:
+        log.append(f"manifest: removed {n} <memory-budget> hint(s)")
     open(path, "w", encoding="utf-8", newline="\n").write(text)
     log.append("manifest: GmsCore spoof meta-data added")
     return log
