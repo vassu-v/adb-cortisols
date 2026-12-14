@@ -28,13 +28,29 @@ YOUTUBE_CERT_SHA1 = "24bb24c05e47e0aefa68a58a766179d9b613a600"
 # Launcher / app-info name, so it is distinguishable from stock YouTube installed alongside.
 APP_LABEL = "YouTube Clean"
 
+# Per-app settings (package names, Google signing cert, label). configure() switches them.
+PROFILES = {
+    "youtube": dict(stock="com.google.android.youtube", new="app.revanced.android.youtube",
+                    cert_sha1="24bb24c05e47e0aefa68a58a766179d9b613a600", label="YouTube Clean"),
+    "music": dict(stock="com.google.android.apps.youtube.music",
+                  new="app.revanced.android.apps.youtube.music",
+                  cert_sha1="afb0fed5eeaebdd86f56a97742f4b6b33ef59875", label="YouTube Music Clean"),
+}
 
-def relabel(root: str, label: str = APP_LABEL) -> int:
+
+def configure(app: str) -> None:
+    global STOCK_PACKAGE, NEW_PACKAGE, YOUTUBE_CERT_SHA1, APP_LABEL
+    p = PROFILES[app]
+    STOCK_PACKAGE, NEW_PACKAGE, YOUTUBE_CERT_SHA1, APP_LABEL = p["stock"], p["new"], p["cert_sha1"], p["label"]
+
+
+def relabel(root: str, label: str | None = None) -> int:
     """Set a literal label on <application> and every launcher activity/alias.
 
     Only the manifest changes; YouTube's own string resources (used inside the
     app) are left alone.
     """
+    label = label or APP_LABEL
     path = os.path.join(root, "AndroidManifest.xml")
     text = open(path, encoding="utf-8").read()
 

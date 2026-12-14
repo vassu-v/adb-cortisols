@@ -46,13 +46,20 @@ def main() -> int:
     ap.add_argument("root")
     ap.add_argument("--report")
     ap.add_argument("--skip", nargs="*", default=[])
+    ap.add_argument("--app", choices=["youtube", "music"], default="youtube")
     a = ap.parse_args()
+    gmscore.configure(a.app)
 
     t0 = time.time()
     idx = Index(a.root)
     print(f"{len(idx.paths)} classes in {', '.join(idx.dirs)}")
     report = Report()
-    steps = patches.ALL + [("litho-ads", litho.apply), ("gmscore", lambda i, r: gmscore.apply(a.root, i, r))]
+    if a.app == "music":
+        import music  # noqa: E402
+        steps = music.ALL
+    else:
+        steps = patches.ALL + [("litho-ads", litho.apply)]
+    steps = steps + [("gmscore", lambda i, r: gmscore.apply(a.root, i, r))]
     failed = []
     for name, fn in steps:
         if name in a.skip:

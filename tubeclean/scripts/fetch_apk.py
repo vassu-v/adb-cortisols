@@ -25,6 +25,12 @@ import zipfile
 
 # SHA-256 of the certificate Google signs com.google.android.youtube with.
 YOUTUBE_CERT_SHA256 = "3d7a1223019aa39d9ea0e3436ab7c0896bfb4fb679f4de5fe7c23f326c8f994a"
+# Known Google certificates per APKMirror app slug (base.json may override with "cert_sha256").
+CERTS = {
+    "youtube": YOUTUBE_CERT_SHA256,
+    # Google YouTube Music cert (SHA-1 afb0fed5eeaebdd86f56a97742f4b6b33ef59875)
+    "youtube-music": "a2a1ad7ba7f41dfca4514e2afeb90691719af6d0fdbed4b09bbf0ed897701ceb",
+}
 UA = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
 BASE = "https://www.apkmirror.com"
 
@@ -46,21 +52,21 @@ def curl(url, out=None, referer=None):
     return r.stdout.decode("utf8", "replace")
 
 
-def apkmirror_link(version):
+def apkmirror_link(version, app="youtube", arch="universal"):
     slug = version.replace(".", "-")
-    rel = f"{BASE}/apk/google-inc/youtube/youtube-{slug}-release/"
+    rel = f"{BASE}/apk/google-inc/{app}/{app}-{slug}-release/"
     page = curl(rel)
     # Pick the variant row that is a plain APK (not BUNDLE) and universal/nodpi.
     rows = page.split('class="table-row headerFont"')
     variant = None
     for row in rows:
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", row))
-        m = re.search(r'href="(/apk/google-inc/youtube/youtube-%s-release/[^"#]+-download/)"' % slug, row)
-        if m and " APK " in f" {text} " and "BUNDLE" not in text and "universal" in text:
+        m = re.search(r'href="(/apk/google-inc/%s/%s-%s-release/[^"#]+-download/)"' % (app, app, slug), row)
+        if m and " APK " in f" {text} " and "BUNDLE" not in text and f" {arch} " in f" {text} ":
             variant = m.group(1)
             break
     if not variant:
-        raise FetchError(f"no universal APK variant for YouTube {version} on APKMirror")
+        raise FetchError(f"no {arch} APK variant for {app} {version} on APKMirror")
     vpage = curl(BASE + variant)
     m = re.search(r'href="([^"]*/download/\?key=[^"]+)"', vpage)
     if not m:
@@ -107,30 +113,30 @@ def signing_certs(path):
     return out
 
 
-def from_draft_release(version, out):
+def from_draft_release(version, out, prefix="youtube"):
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not repo or not os.environ.get("GH_TOKEN"):
         raise FetchError("no GITHUB_REPOSITORY/GH_TOKEN for draft release lookup")
-    name = f"youtube-{version}.apk"
+    name = f"{prefix}-{version}.apk"
     r = subprocess.run(["gh", "release", "download", "base-apks", "-R", repo, "-p", name,
                         "-O", out, "--clobber"], capture_output=True)
     if r.returncode != 0:
         raise FetchError(f"draft release: {r.stderr.decode().strip()[-200:]}")
 
 
-def from_apkmirror(version, out):
-    link, ref = apkmirror_link(version)
+def from_apkmirror(version, out, app="youtube", arch="universal"):
+    link, ref = apkmirror_link(version, app, arch)
     curl(link, out=out, referer=ref)
 
 
-def check(path, sha=None):
+def check(path, sha=None, cert=YOUTUBE_CERT_SHA256):
     if not zipfile.is_zipfile(path):
         raise FetchError("not a zip/APK (maybe an XAPK or an HTML error page)")
     with zipfile.ZipFile(path) as z:
         if "AndroidManifest.xml" not in z.namelist():
             raise FetchError("zip has no AndroidManifest.xml (XAPK bundle?)")
     certs = signing_certs(path)
-    if YOUTUBE_CERT_SHA256 not in certs:
+    if cert not in certs:
         raise FetchError(f"REJECTED: not signed by Google (certs: {certs or 'none'})")
     got = hashlib.sha256(open(path, "rb").read()).hexdigest()
     if sha and got != sha:
@@ -145,22 +151,33 @@ def main():
     g.add_argument("--version")
     g.add_argument("--url")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--app", default="youtube", help="APKMirror slug, e.g. youtube-music")
+    ap.add_argument("--arch", default="universal", help="APK variant arch, e.g. arm64-v8a")
+    ap.add_argument("--cert", help="expected signer cert sha256 (default: known cert for --app)")
     a = ap.parse_args()
 
+    app, arch, cert = a.app, a.arch, a.cert
+    if a.base:
+        b = json.load(open(a.base))
+        app, arch = b.get("apkmirror_app", "youtube"), b.get("arch", "universal")
+        cert = b.get("cert_sha256")
+    cert = cert or CERTS.get(app)
+    if not cert:
+        sys.exit(f"no known signing certificate for {app}; pass --cert")
     if a.url:
         attempts = [("url", lambda: curl(a.url, out=a.out), None)]
     elif a.version:
-        attempts = [("apkmirror", lambda: from_apkmirror(a.version, a.out), None)]
+        attempts = [("apkmirror", lambda: from_apkmirror(a.version, a.out, app, arch), None)]
     else:
-        b = json.load(open(a.base))
+        prefix = b.get("draft_prefix", "youtube")
         attempts = [
-            ("draft-release", lambda: from_draft_release(b["version"], a.out), b["sha256"]),
-            ("apkmirror", lambda: from_apkmirror(b["version"], a.out), b["sha256"]),
+            ("draft-release", lambda: from_draft_release(b["version"], a.out, prefix), b["sha256"]),
+            ("apkmirror", lambda: from_apkmirror(b["version"], a.out, app, arch), b["sha256"]),
         ]
     for name, fn, sha in attempts:
         try:
             fn()
-            got = check(a.out, sha)
+            got = check(a.out, sha, cert)
             print(f"ok via {name}: {a.out} sha256={got}")
             return
         except FetchError as e:

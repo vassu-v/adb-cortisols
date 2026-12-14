@@ -1,0 +1,20 @@
+{
+  "name": "latest",
+  "suffix": "",
+  "min_android": "9",
+  "package": "com.google.android.apps.youtube.music",
+  "apkmirror_app": "youtube-music",
+  "draft_prefix": "youtube-music",
+  "arch": "arm64-v8a",
+  "cert_sha256": "a2a1ad7ba7f41dfca4514e2afeb90691719af6d0fdbed4b09bbf0ed897701ceb",
+  "version": "9.50.51",
+  "versionCode": 95051240,
+  "sha256": "63d6a062fdc9913d36f2459b3adb47e6af75fa8f31c9531d03ca0c7ec161c7b5",
+  "note": "Newest YouTube Music; APKMirror only has a 64-bit (arm64-v8a) APK for it.",
+  "gmscore": {
+    "version": "v0.3.13.2.250932",
+    "apk": "app.revanced.android.gms-250932004-signed.apk",
+    "sha256": "62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65",
+    "note": "Tested runtime dependency; open it once after installing."
+  }
+}

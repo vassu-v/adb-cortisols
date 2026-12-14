@@ -10,7 +10,10 @@ on:
     inputs:
       base:
         description: base json to decompile
-        default: tubeclean/youtube/base.json
+        default: tubeclean/music/base.json
+      regex:
+        description: smali content regex to keep
+        default: ""
 
 permissions:
   contents: write # read the private draft release that holds the base APK
@@ -30,15 +33,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ inputs.base }}
-        run: python3 tubeclean/scripts/fetch_apk.py --base "${BASE:-tubeclean/youtube/base.json}" --out base.apk
+        run: python3 tubeclean/scripts/fetch_apk.py --base "${BASE:-tubeclean/music/base.json}" --out base.apk
       - name: Decompile
         run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
       - name: Pack (filtered)
+        env:
+          REGEX: ${{ inputs.regex }}
+          DEFAULT_REGEX: >-
+            TriggerBundle doesn|Google Play services out of date|EmptyComponent|ConversionContext\{|CrashOnBadPrimesConfiguration|Failed to fetch kids|[Bb]ackground_?[Pp]lay|BACKGROUND_PLAY|[Uu]psell|[Mm]ealbar|playabilityStatus|PlayabilityStatus|isBackgroundPlayback|pause_ad|PAUSE_AD|Not playing in background|in_background
         run: |
-          python3 tubeclean/scripts/filter_smali.py yt sel 'EmptyComponent|Failed to fetch kids onboarding status|Laxbd;|^\.class public final Lkig;|MealbarBottomUiModel|background_failed_upsell_dialog|Lnez;'
+          python3 tubeclean/scripts/filter_smali.py yt sel "${REGEX:-$DEFAULT_REGEX}"
           mkdir -p sel/res && cp yt/res/layout/*mealbar* yt/res/layout/*upsell* sel/res/ 2>/dev/null || true
           grep -iE 'mealbar|upsell' yt/res/values/public.xml > sel/res/public-sel.txt || true
           cp yt/AndroidManifest.xml yt/apktool.yml sel/
+          grep -rhoE 'const-string(/jumbo)? [vp][0-9]+, "[^"]*"' yt/smali* | sed -E 's/^const-string(\/jumbo)? [vp][0-9]+, //' | sort -u > sel/strings.txt
+          cp yt/res/values/public.xml sel/res/ || true
           cd sel && zip -qr -9 ../dump.zip . && ls -la ../dump.zip
       - uses: actions/upload-artifact@v4
         with:
