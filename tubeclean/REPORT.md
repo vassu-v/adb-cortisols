@@ -21,7 +21,7 @@
 | | |
 |---|---|
 | Files | `YouTube-tubeclean-21.49.128.apk` (Android 10+) and `YouTube-tubeclean-20.47.62-android9.apk` (Android 9) |
-| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-14-r1 |
+| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-14-r2 (Music: ytm-2026-12-14-r1) |
 | sha256 | 21.49.128: `1e70b88b4c5987dd96799bff866b18eb9ee27c52af8695de621b30278f64b638`<br>20.47.62-android9: `76167ffbc2c47331a68ec749888a975a0921c5e6cc36f73d6aaa00c70a3da2ed` |
 | Runs on | Both include all CPU types (arm64, armeabi-v7a, x86, x86_64) |
 | Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
@@ -99,6 +99,16 @@ fresh tokens and notifications while you're signed in. You never have to open it
    or run the workflow manually once it's on `main`. Releases are tagged
    `yt-YYYY-MM-DD-rN`.
 4. Work lives on branch **`tubeclean`**, not merged to `main`.
+
+## 2026-12-14: laggy scroll
+- Ad filter now matches the element path in place (no string copy per feed element).
+- Dex splitting only runs when the rebuild actually hits the 64K limit (21.49 needs it,
+  20.47.62 no longer gets extra dex files).
+- Biggest likely cause is not the patches: a modified APK loses Play's pre-compile profile,
+  so Android runs the hot code un-compiled at first. Fix on the phone:
+  `adb shell cmd package compile -m speed -f app.revanced.android.youtube` (same for
+  `app.revanced.android.apps.youtube.music`), again after each update.
+- Released as `yt-2026-12-14-r2`.
 
 ## 2026-12-14: YouTube Music Clean
 - Same project, same patcher (`patcher/music.py`, `music/base*.json`), own workflow
