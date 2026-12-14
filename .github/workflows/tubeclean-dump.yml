@@ -35,7 +35,9 @@ jobs:
         run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
       - name: Pack (filtered)
         run: |
-          python3 tubeclean/scripts/filter_smali.py yt sel 'PAUSE_AD|pause_ad|PauseAd|[Mm]ealbar|[Uu]psell|UPSELL|premium_promo|PremiumPromo|ytpremium|YT_PREMIUM' 
+          python3 tubeclean/scripts/filter_smali.py yt sel 'EmptyComponent|Failed to fetch kids onboarding status|Laxbd;|^\.class public final Lkig;|MealbarBottomUiModel|background_failed_upsell_dialog|Lnez;'
+          mkdir -p sel/res && cp yt/res/layout/*mealbar* yt/res/layout/*upsell* sel/res/ 2>/dev/null || true
+          grep -iE 'mealbar|upsell' yt/res/values/public.xml > sel/res/public-sel.txt || true
           cp yt/AndroidManifest.xml yt/apktool.yml sel/
           cd sel && zip -qr -9 ../dump.zip . && ls -la ../dump.zip
       - uses: actions/upload-artifact@v4
