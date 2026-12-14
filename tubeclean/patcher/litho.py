@@ -90,13 +90,29 @@ def _resolve_ctx(idx: Index):
 
 
 def _resolve_empty(idx: Index) -> tuple[str, str]:
+    """EmptyComponent: a Component whose name getter just returns "EmptyComponent".
+
+    Older builds keep its public no-arg constructor; newer ones (21.x) have R8 strip
+    it, so we add one that calls the superclass no-arg constructor."""
     for m in EMPTY.find(idx):
         f = m.file
-        has_ctor = any(ln.strip() == ".method public constructor <init>()V" for ln in f.lines)
-        ops = m.opcodes()
-        if has_ctor and ops == ["const-string", "return-object"]:
+        if m.opcodes() != ["const-string", "return-object"]:
+            continue
+        ctors = [ln.strip() for ln in f.lines if ln.startswith(".method") and " constructor <init>(" in ln]
+        if ".method public constructor <init>()V" in ctors:
             return f.cls, f.super
-    raise PatchError("litho: no EmptyComponent with a public no-arg constructor")
+        if ctors:
+            continue  # has other constructors; not the stateless one
+        sup = idx.file(f.super)
+        if sup is None or not any(ln.startswith(".method") and " constructor <init>()V" in ln
+                                  and " private " not in ln for ln in sup.lines):
+            continue
+        f.lines += ["", ".method public constructor <init>()V", "    .locals 0",
+                    f"    invoke-direct {{p0}}, {f.super}-><init>()V", "    return-void", ".end method", ""]
+        f.dirty = True
+        f.reindex()
+        return f.cls, f.super
+    raise PatchError("litho: no usable EmptyComponent")
 
 
 def helper_smali(ctx: str, ident: str, path: str) -> str:

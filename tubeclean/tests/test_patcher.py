@@ -139,6 +139,66 @@ CONVERTER2 = """.class public final Lsgo;
 """
 
 
+EMPTY_NOCTOR = """.class final Lhnr;
+.super Lheb;
+
+.method public final c()Ljava/lang/String;
+    .locals 0
+    const-string p0, "EmptyComponent"
+    return-object p0
+.end method
+"""
+
+HEB = """.class public abstract Lheb;
+.super Ljava/lang/Object;
+
+.method public constructor <init>()V
+    .locals 0
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    return-void
+.end method
+"""
+
+MEALBAR = """.class public final Lkig;
+.super Lkgy;
+
+.method protected final e(Landroid/view/ViewGroup;)Landroid/view/View;
+    .locals 1
+    const v0, 0x7f0e0452
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+.method protected final synthetic j(Laxau;)Z
+    .locals 3
+    const-string v0, "input_method"
+    invoke-virtual {p0}, Landroid/view/inputmethod/InputMethodManager;->isAcceptingText()Z
+    invoke-static {v2}, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+    invoke-static {v2}, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+    const/4 v0, 0x1
+    return v0
+.end method
+"""
+
+PUBLIC = """<resources>
+    <public type="layout" name="mealbar" id="0x7f0e0452" />
+</resources>
+"""
+
+KIDS21 = """.class public final Laddo;
+.super Ljava/lang/Object;
+
+.method public final sc(Lafym;)V
+    .locals 1
+    const-string v0, "Failed to fetch kids onboarding status, finishing the App."
+    invoke-interface {p1, v0}, Lbbav;->s(Ljava/lang/String;)V
+    iget-object p0, p0, Laddo;->d:Lcg;
+    invoke-virtual {p0}, Lcg;->finishAffinity()V
+    return-void
+.end method
+"""
+
+
 class PatcherTests(unittest.TestCase):
     def tearDown(self):
         for r in getattr(self, "roots", []):
@@ -191,6 +251,24 @@ class PatcherTests(unittest.TestCase):
         self.assertIn("    .locals 1", idx.file("Lsgo;").lines)
         self.assertTrue(any("LithoAds;->block" in ln for ln in sgo.body))
         self.assertIsNotNone(idx.file("Lapp/tubeclean/LithoAds;"))
+
+    def test_empty_component_gets_constructor(self):
+        idx = self.mk({"smali/hnr.smali": EMPTY_NOCTOR, "smali/heb.smali": HEB})
+        self.assertEqual(litho._resolve_empty(idx), ("Lhnr;", "Lheb;"))
+        self.assertIn(".method public constructor <init>()V", idx.file("Lhnr;").lines)
+        self.assertIn("    invoke-direct {p0}, Lheb;-><init>()V", idx.file("Lhnr;").lines)
+
+    def test_premium_popups_mealbar_never_shows(self):
+        idx = self.mk({"smali/kig.smali": MEALBAR, "res/values/public.xml": PUBLIC})
+        patches.premium_popups(idx, Rep())
+        j = next(m for m in idx.file("Lkig;").methods if m.name == "j")
+        self.assertEqual([ln.strip() for ln in j.body if ln.strip()], [".locals 1", "const/4 v0, 0x0", "return v0"])
+
+    def test_kids_interface_logger(self):
+        idx = self.mk({"smali/addo.smali": KIDS21})
+        patches.kids_onboarding(idx, Rep())
+        sc = idx.file("Laddo;").methods[0]
+        self.assertFalse(any("finishAffinity" in ln and not ln.strip().startswith("#") for ln in sc.body))
 
     def test_gmscore_uri_rewrite(self):
         import gmscore

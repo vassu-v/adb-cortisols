@@ -88,7 +88,8 @@ def kids_onboarding(idx: Index, report) -> None:
                 regs.add(s.split()[1].rstrip(","))
         for i in range(m.start, m.end):
             s = lines[i].strip()
-            used = re.match(r"invoke-static \{([vp]\d+)\}, L[^;]+;->\w+\(Ljava/lang/String;\)V", s)
+            # logger.log(msg): static call (20.x) or interface/virtual call on a logger (21.x)
+            used = re.match(r"invoke-(?:static|interface|virtual) \{(?:[vp]\d+, )?([vp]\d+)\}, L[^;]+;->\w+\(Ljava/lang/String;\)V", s)
             if not (used and used.group(1) in regs):
                 continue
             for j in range(i + 1, min(i + 40, m.end)):
@@ -121,9 +122,46 @@ def primes_check(idx: Index, report) -> None:
     report.ok("stability", f"Primes bad-configuration crash disabled: {m.ref}")
 
 
+# ------------------------------------------------------- Premium/promo popups
+# "Mealbars" are the bottom pop-up cards YouTube uses for promotions ("Try YouTube
+# Premium", free-trial offers, feature promos). One controller inflates the
+# "mealbar" layout and asks a single shouldShow(model) check before showing a
+# card; the check is the method that tests isAcceptingText() and the card's
+# texts. Returning false means no mealbar card is ever shown.
+def _resource_id(idx: Index, rtype: str, name: str) -> str | None:
+    import os
+    pub = os.path.join(idx.root, "res", "values", "public.xml")
+    if not os.path.exists(pub):
+        return None
+    m = re.search(r'<public type="%s" name="%s" id="(0x[0-9a-f]+)"' % (rtype, re.escape(name)),
+                  open(pub, encoding="utf-8").read())
+    return m.group(1) if m else None
+
+
+def premium_popups(idx: Index, report) -> None:
+    layout = _resource_id(idx, "layout", "mealbar")
+    if not layout:
+        raise PatchError("premium popups: no 'mealbar' layout resource")
+    lit = re.compile(r"const(?:/high16|/16)? [vp]\d+, %s$" % layout)
+
+    def is_should_show(m: Method) -> bool:
+        if not any(lit.search(ln.strip()) for ln in m.file.lines):
+            return False
+        body = "\n".join(m.body)
+        return ("InputMethodManager;->isAcceptingText()Z" in body
+                and body.count("Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z") >= 2)
+
+    fp = Fingerprint(name="mealbar shouldShow", strings=["input_method"], returns="Z",
+                     params=["L*"], static=False, extra=is_should_show)
+    (m,) = fp.find(idx)
+    m.replace_body("const/4 v0, 0x0\n    return v0", locals_=1)
+    report.ok("premium-popups", f"promo mealbar cards never shown: {m.ref}")
+
+
 ALL = [
     ("video-ads", video_ads),
     ("gms-checks", gms_checks),
     ("kids-onboarding", kids_onboarding),
     ("primes-check", primes_check),
+    ("premium-popups", premium_popups),
 ]
