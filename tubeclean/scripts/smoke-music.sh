@@ -12,7 +12,7 @@ mkdir -p "$OUT"
 APK=$(ls "$1"/*.apk | head -1)
 A() { timeout 60 adb "$@"; }
 shot() { timeout 30 adb exec-out screencap -p > "$OUT/$1.png" || true; }
-resumed() { A shell dumpsys activity activities | grep -m1 -E "mResumedActivity|ResumedActivity" | tr -d '\r'; }
+resumed() { A shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity|ResumedActivity" | tr -d '\r'; }
 tap() {
   A shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   A pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null 2>&1 || return 1
@@ -55,14 +55,14 @@ echo "foreground: $(session)"
 A shell input keyevent KEYCODE_HOME
 sleep 15
 echo "background after 15s: $(session)" | tee "$OUT/background.txt"
-A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5
-A shell input keyevent KEYCODE_BACK; sleep 3
+A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 8
 
 echo "== sign-in flow"
 LOGIN=no
 for i in 1 2 3 4 5 6 7 8; do
   R=$(resumed); echo "resumed: $R"
   case "$R" in *"$GMS"*|*accounts.google*|*"com.google.android.gms"*) LOGIN=gmscore; break;; esac
+  case "$R" in *"$PKG"*) ;; *) A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 6;; esac
   tap '^(Sign in|Add account|Continue|Add)$' >/dev/null 2>&1 || tap '(Account|Sign in|profile)' >/dev/null 2>&1 || true
   sleep 7; shot "signin-$i"
 done
