@@ -1,0 +1,225 @@
+name: tubeclean YouTube Music
+
+# Builds an ad-free YouTube Music (non-root, needs GmsCore) with background play.
+#   push                 -> latest build (64-bit, tubeclean/music/base.json); "[release]" in the message publishes it
+#   workflow_dispatch    -> choose latest / android9 (32-bit, Android 9) / both, optional release
+on:
+  push:
+    branches: [main, tubeclean]
+    paths:
+      - "tubeclean/music/**"
+      - "tubeclean/patcher/**"
+      - "tubeclean/scripts/fetch_apk.py"
+      - "tubeclean/scripts/smoke-music.sh"
+      - "!tubeclean/**/*.md"
+      - ".github/workflows/tubeclean-music.yml"
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "Which build"
+        type: choice
+        options: [latest, android9, both]
+        default: latest
+      release:
+        description: "Publish a dated GitHub Release (ytm-YYYY-MM-DD-rN)"
+        type: boolean
+        default: true
+
+env:
+  GMSCORE_TAG: v0.3.13.2.250932
+  GMSCORE_FILE: app.revanced.android.gms-250932004-signed.apk
+  GMSCORE_SHA256: 62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65
+
+permissions:
+  contents: write # read the private draft base release, publish releases
+
+concurrency:
+  group: tubeclean-music-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.p.outputs.builds }}
+    steps:
+      - id: p
+        env:
+          VARIANT: ${{ inputs.variant || 'latest' }}
+        run: |
+          case "$VARIANT" in
+            latest)   echo 'builds=["latest"]' ;;
+            android9) echo 'builds=["android9"]' ;;
+            *)        echo 'builds=["latest","android9"]' ;;
+          esac >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.plan.outputs.builds) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APKTOOL_VERSION: 3.0.3
+      APKTOOL_SHA256: dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423
+      BUILD_NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      - name: Patcher self-test
+        run: python3 -m unittest discover -s tubeclean/tests -v
+
+      - name: Fetch apktool
+        run: |
+          curl -sSLf -o apktool.jar "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
+          echo "${APKTOOL_SHA256}  apktool.jar" | sha256sum -c
+
+      - name: Fetch stock YouTube Music
+        run: |
+          BASE=tubeclean/music/base.json
+          [ "$BUILD_NAME" = android9 ] && BASE=tubeclean/music/base-android9.json
+          SUFFIX=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['suffix'])" "$BASE")
+          echo "SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
+          python3 tubeclean/scripts/fetch_apk.py --base "$BASE" --out base.apk
+
+      - name: Decode
+        run: java -Xmx6g -jar apktool.jar d -f -o ytm base.apk
+
+      - name: Patch
+        run: |
+          python3 tubeclean/patcher/tubeclean.py ytm --app music --report report.md
+          VER=$(grep -oP "versionName: '?\K[^'\s]+" ytm/apktool.yml | head -1)
+          echo "YTM_VERSION=$VER" >> "$GITHUB_ENV"
+
+      - name: Rebuild
+        run: java -Xmx6g -jar apktool.jar b -f -o unsigned.apk ytm
+
+      - name: Align and sign
+        env:
+          KS_B64: ${{ secrets.TUBECLEAN_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.TUBECLEAN_KEYSTORE_PASS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > ks.p12
+            echo "KEY_NOTE=Signed with the stable tubeclean key." >> "$GITHUB_ENV"
+          else
+            echo "::warning::TUBECLEAN_KEYSTORE_B64 not set - signing with a throwaway key"
+            KS_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore ks.p12 -storetype PKCS12 -alias tubeclean -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=tubeclean-throwaway" -storepass "$KS_PASS" -keypass "$KS_PASS" >/dev/null
+            echo "KEY_NOTE=WARNING: throwaway signing key." >> "$GITHUB_ENV"
+          fi
+          OUT="YouTubeMusic-tubeclean-${YTM_VERSION}${SUFFIX}.apk"
+          KS_PASS="$KS_PASS" "$BT/apksigner" sign --v2-signing-enabled true --v3-signing-enabled true --ks ks.p12 --ks-type PKCS12 --ks-key-alias tubeclean \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$OUT" aligned.apk
+          rm -f ks.p12
+          "$BT/apksigner" verify --print-certs "$OUT" | head -3
+          "$BT/aapt2" dump badging "$OUT" | grep -E "^(package|sdkVersion|native-code|application-label:)"
+          "$BT/aapt2" dump badging "$OUT" | grep -q "name='app.revanced.android.apps.youtube.music'"
+          "$BT/aapt2" dump badging "$OUT" | grep -q "^application-label:'YouTube Music Clean'"
+          "$BT/aapt2" dump resources "$OUT" | grep -m1 "^Package name=" | tee /dev/stderr | grep -q "name=app.revanced.android.apps.youtube.music"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Security check (no new permissions, valid signature)
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BT/apksigner" verify --verbose "$OUT" | grep -E "Verified using v2 scheme|Verified using v3 scheme"
+          perms() { "$BT/aapt2" dump permissions "$1" | grep -oE "name='[^']+'" | sed "s/name='//;s/'//" | sed 's/^app\.revanced\./com.google./' | sort -u; }
+          perms base.apk > stock.txt; perms "$OUT" > patched.txt
+          if ! diff stock.txt patched.txt; then echo "::error::permission set changed"; exit 1; fi
+          echo "PERM_NOTE=Permissions: identical to stock YouTube Music ($(wc -l < stock.txt) entries, only GmsCore/package renames)." >> "$GITHUB_ENV"
+
+      - name: Summary
+        run: |
+          {
+            echo "# YouTube Music Clean ${YTM_VERSION} (${BUILD_NAME})"
+            cat report.md
+            echo
+            echo "${KEY_NOTE}"
+            echo
+            echo "${PERM_NOTE}"
+            echo
+            echo "sha256: \`$(sha256sum "$OUT" | cut -d' ' -f1)\`"
+          } | tee "notes-${BUILD_NAME}.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tubeclean-music-${{ matrix.name }}
+          path: |
+            ${{ env.OUT }}
+            notes-${{ matrix.name }}.md
+          retention-days: 7
+          compression-level: 0
+
+  smoke:
+    # Android 11 x86_64 image: it runs ARM apps through its built-in translation.
+    needs: [plan, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        name: ${{ fromJSON(needs.plan.outputs.builds) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: "tubeclean-music-${{ matrix.name }}", path: out }
+      - name: Fetch GmsCore (runtime dependency, pinned)
+        run: |
+          curl -sSLf -o gmscore.apk "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
+          echo "${GMSCORE_SHA256}  gmscore.apk" | sha256sum -c
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: GMSCORE_APK=gmscore.apk bash tubeclean/scripts/smoke-music.sh out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: musicsmoke-${{ matrix.name }}
+          path: smoke/
+          retention-days: 7
+
+  release:
+    needs: [plan, build, smoke]
+    if: inputs.release == true || contains(github.event.head_commit.message, '[release]')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tubeclean/music/INSTALL.md, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v4
+        with: { pattern: tubeclean-music-*, path: out, merge-multiple: true }
+      - name: Fetch GmsCore (attached for convenience, pinned + hash-checked)
+        run: |
+          curl -sSLf -o "out/${GMSCORE_FILE}" "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
+          echo "${GMSCORE_SHA256}  out/${GMSCORE_FILE}" | sha256sum -c
+      - name: Publish dated release
+        run: |
+          for n in out/notes-*.md; do
+            grep -q "Signed with the stable tubeclean key" "$n" || { echo "::error::refusing to release a throwaway-signed build ($n)"; exit 1; }
+          done
+          VER=$(ls out/YouTubeMusic-tubeclean-*.apk | head -1 | xargs basename | sed -E 's/^YouTubeMusic-tubeclean-//; s/(-android9)?\.apk$//')
+          DAY=$(date -u +%Y-%m-%d)
+          N=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"ytm-$DAY-r\"))] | length")
+          TAG="ytm-$DAY-r$((N + 1))"
+          { cat tubeclean/music/INSTALL.md; for n in out/notes-*.md; do echo; echo "---"; echo; cat "$n"; done; } > release-notes.md
+          gh release create "$TAG" out/YouTubeMusic-tubeclean-*.apk "out/${GMSCORE_FILE}" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "YouTube Music ${VER} ad-free ($TAG)" --notes-file release-notes.md
+          echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"

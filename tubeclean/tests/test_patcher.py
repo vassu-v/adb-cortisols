@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "patcher"))
 
 import dexsplit  # noqa: E402
 import litho  # noqa: E402
+import music  # noqa: E402
 import patches  # noqa: E402
 from fingerprint import Fingerprint, FingerprintError  # noqa: E402
 from smali import Index  # noqa: E402
@@ -200,6 +201,30 @@ KIDS21 = """.class public final Laddo;
 """
 
 
+BGCHECK = """.class public final Laaqk;
+.super Ljava/lang/Object;
+
+.method public static l(Lammo;)Z
+    .locals 3
+    const/4 v0, 0x0
+    if-eqz p0, :cond_4
+    iget v1, p0, Lammo;->b:I
+    and-int/lit16 v1, v1, 0x800
+    if-eqz v1, :cond_4
+    iget-object v1, p0, Lammo;->m:Lammg;
+    iget v1, v1, Lammg;->b:I
+    const v2, 0x3da974e
+    if-ne v1, v2, :cond_4
+    iget-object p0, p0, Lammg;->c:Ljava/lang/Object;
+    check-cast p0, Lajzy;
+    iget-boolean p0, p0, Lajzy;->c:Z
+    if-eqz p0, :cond_4
+    const/4 v0, 0x1
+    :cond_4
+    return v0
+.end method
+"""
+
 class PatcherTests(unittest.TestCase):
     def tearDown(self):
         for r in getattr(self, "roots", []):
@@ -288,6 +313,12 @@ class PatcherTests(unittest.TestCase):
         self.assertGreater(moved, 0)
         self.assertEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) + len(os.listdir(os.path.join(r, "smali_classes3"))), 10)
         self.assertLessEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) * 5, 30)
+
+    def test_music_background_play(self):
+        idx = self.mk({"smali/aaqk.smali": BGCHECK})
+        music.background_play(idx, Rep())
+        body = [ln.strip() for ln in idx.file("Laaqk;").methods[0].body if ln.strip()]
+        self.assertEqual(body, [".locals 1", "const/4 v0, 0x1", "return v0"])
 
     def test_gmscore_uri_rewrite(self):
         import gmscore
