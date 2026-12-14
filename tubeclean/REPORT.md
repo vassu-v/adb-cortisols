@@ -126,6 +126,10 @@ fresh tokens and notifications while you're signed in. You never have to open it
   and background play can't be checked in CI (needs a signed-in account), so confirm on the phone.
 - Emulator note: the Android 11 image's ARM translator crashes in Music's network library
   (SIGILL in Cronet). The 64-bit build is tested on Android 14 instead. Not an app problem.
+- `ytm-2026-12-14-r2` (64-bit only): YT Music's own bottom promo cards ("mealbar") are never
+  shown. YT Music also has a full-screen promo overlay (`interstitial_promo_view`), which is not
+  blocked yet. Blocking it blind could leave an empty overlay on screen, so it waits for a
+  screenshot of the pop-up that still shows.
 - **Offline downloads are not possible by patching.** The server only issues offline
   licences/streams to Premium accounts; unlocking the button would just give failing downloads.
 
