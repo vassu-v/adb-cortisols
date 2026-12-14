@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "patcher"))
 
+import dexsplit  # noqa: E402
 import litho  # noqa: E402
 import patches  # noqa: E402
 from fingerprint import Fingerprint, FingerprintError  # noqa: E402
@@ -269,6 +270,24 @@ class PatcherTests(unittest.TestCase):
         patches.kids_onboarding(idx, Rep())
         sc = idx.file("Laddo;").methods[0]
         self.assertFalse(any("finishAffinity" in ln and not ln.strip().startswith("#") for ln in sc.body))
+
+    def test_dexsplit_moves_classes_out_of_full_dex(self):
+        files = {}
+        for i in range(10):
+            files[f"smali_classes2/c{i}.smali"] = (f".class public final Lc{i};\n.super Ljava/lang/Object;\n"
+                + "".join(f".method public m{j}()V\n    return-void\n.end method\n" for j in range(5)))
+        files["smali/a.smali"] = ".class public final La;\n.super Ljava/lang/Object;\n"
+        r = tree(files)
+        self.roots = getattr(self, "roots", []) + [r]
+        old = dexsplit.LIMIT
+        dexsplit.LIMIT = 30
+        try:
+            moved = dexsplit.rebalance(r, log=lambda *_: None)
+        finally:
+            dexsplit.LIMIT = old
+        self.assertGreater(moved, 0)
+        self.assertEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) + len(os.listdir(os.path.join(r, "smali_classes3"))), 10)
+        self.assertLessEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) * 5, 30)
 
     def test_gmscore_uri_rewrite(self):
         import gmscore
