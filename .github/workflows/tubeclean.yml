@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       apk_url:
-        description: "Optional direct URL of a stock YouTube APK (must be Google-signed). Empty = pinned base."
+        description: "Optional direct URL of a stock YouTube APK for the latest build (must be Google-signed). Empty = pinned base."
         default: ""
       release:
         description: "Publish a dated GitHub Release (yt-YYYY-MM-DD-rN)"
@@ -32,6 +32,11 @@ concurrency:
 
 jobs:
   build:
+    # Two builds: newest YouTube (Android 10+) and the last one that runs on Android 9.
+    strategy:
+      fail-fast: false
+      matrix:
+        base: [base.json, base-android9.json]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -55,11 +60,15 @@ jobs:
       - name: Fetch stock YouTube
         env:
           APK_URL: ${{ inputs.apk_url }}
+          BASE: tubeclean/youtube/${{ matrix.base }}
         run: |
-          if [ -n "$APK_URL" ]; then
+          NAME=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['name'])" "$BASE")
+          SUFFIX=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['suffix'])" "$BASE")
+          echo "BUILD_NAME=$NAME" >> "$GITHUB_ENV"; echo "SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
+          if [ -n "$APK_URL" ] && [ "$NAME" = latest ]; then
             python3 tubeclean/scripts/fetch_apk.py --url "$APK_URL" --out base.apk
           else
-            python3 tubeclean/scripts/fetch_apk.py --base tubeclean/youtube/base.json --out base.apk
+            python3 tubeclean/scripts/fetch_apk.py --base "$BASE" --out base.apk
           fi
 
       - name: Decode
@@ -92,7 +101,7 @@ jobs:
               -validity 10000 -dname "CN=tubeclean-throwaway" -storepass "$KS_PASS" -keypass "$KS_PASS" >/dev/null
             echo "KEY_NOTE=WARNING: throwaway signing key - uninstall before installing a later build." >> "$GITHUB_ENV"
           fi
-          OUT="YouTube-tubeclean-${YT_VERSION}.apk"
+          OUT="YouTube-tubeclean-${YT_VERSION}${SUFFIX}.apk"
           KS_PASS="$KS_PASS" "$BT/apksigner" sign --v2-signing-enabled true --v3-signing-enabled true --ks ks.p12 --ks-type PKCS12 --ks-key-alias tubeclean \
             --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "$OUT" aligned.apk
           rm -f ks.p12
@@ -116,7 +125,7 @@ jobs:
       - name: Summary
         run: |
           {
-            echo "# tubeclean ${YT_VERSION}"
+            echo "# tubeclean ${YT_VERSION} (${BUILD_NAME})"
             cat report.md
             echo
             echo "${KEY_NOTE}"
@@ -124,26 +133,32 @@ jobs:
             echo "${PERM_NOTE}"
             echo
             echo "sha256: \`$(sha256sum "$OUT" | cut -d' ' -f1)\`"
-          } | tee notes.md >> "$GITHUB_STEP_SUMMARY"
+          } | tee "notes-${BUILD_NAME}.md" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: tubeclean-youtube
+          name: tubeclean-youtube-${{ env.BUILD_NAME }}
           path: |
             ${{ env.OUT }}
-            notes.md
+            notes-${{ env.BUILD_NAME }}.md
           retention-days: 7
           compression-level: 0
 
   smoke:
-    # Boot Android 9 (same API as the Redmi 6), install, launch, watch for crashes.
+    # Install each build on an emulator it targets, launch, check sign-in, watch for crashes.
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: latest, api: 30 }
+          - { name: android9, api: 28 }
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: tubeclean-youtube, path: out }
+        with: { name: "tubeclean-youtube-${{ matrix.name }}", path: out }
       - name: Fetch GmsCore (runtime dependency, pinned)
         run: |
           curl -sSLf -o gmscore.apk "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
@@ -154,7 +169,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 28
+          api-level: ${{ matrix.api }}
           target: default
           arch: x86_64
           ram-size: 4096M
@@ -164,7 +179,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tubeclean-smoke
+          name: tubeclean-smoke-${{ matrix.name }}
           path: smoke/
           retention-days: 7
 
@@ -178,7 +193,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tubeclean/INSTALL.md, sparse-checkout-cone-mode: false }
       - uses: actions/download-artifact@v4
-        with: { name: tubeclean-youtube, path: out }
+        with: { pattern: tubeclean-youtube-*, path: out, merge-multiple: true }
       - name: Fetch GmsCore (attached for convenience, pinned + hash-checked)
         run: |
           curl -sSLf -o "out/${GMSCORE_FILE}" "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
@@ -186,13 +201,17 @@ jobs:
       - name: Publish dated release
         run: |
           # Only builds signed with the permanent key may be released, or updates break.
-          grep -q "Signed with the stable tubeclean key" out/notes.md || { echo "::error::refusing to release a throwaway-signed build (set TUBECLEAN_KEYSTORE_* secrets)"; exit 1; }
-          APK=$(ls out/YouTube-tubeclean-*.apk)
+          for n in out/notes-*.md; do
+            grep -q "Signed with the stable tubeclean key" "$n" || { echo "::error::refusing to release a throwaway-signed build ($n)"; exit 1; }
+          done
+          ls out/notes-latest.md out/notes-android9.md
+          APK=$(ls out/YouTube-tubeclean-*.apk | grep -v -- -android9)
+          OLD=$(ls out/YouTube-tubeclean-*-android9.apk)
           VER=$(basename "$APK" .apk | sed 's/^YouTube-tubeclean-//')
           DAY=$(date -u +%Y-%m-%d)
           N=$(gh release list -R "$GITHUB_REPOSITORY" --limit 200 --json tagName --jq "[.[] | select(.tagName | startswith(\"yt-$DAY-r\"))] | length")
           TAG="yt-$DAY-r$((N + 1))"
-          { cat tubeclean/INSTALL.md; echo; echo "---"; echo; cat out/notes.md; } > release-notes.md
-          gh release create "$TAG" "$APK" "out/${GMSCORE_FILE}" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          { cat tubeclean/INSTALL.md; echo; echo "---"; echo; cat out/notes-latest.md; echo; echo "---"; echo; cat out/notes-android9.md; } > release-notes.md
+          gh release create "$TAG" "$APK" "$OLD" "out/${GMSCORE_FILE}" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "YouTube ${VER} ad-free ($TAG)" --notes-file release-notes.md
           echo "Published $TAG" >> "$GITHUB_STEP_SUMMARY"

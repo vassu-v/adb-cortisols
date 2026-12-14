@@ -8,9 +8,9 @@ on:
     paths: [".github/workflows/tubeclean-dump.yml"]
   workflow_dispatch:
     inputs:
-      version:
-        description: YouTube version on APKMirror
-        default: "20.47.62"
+      base:
+        description: base json to decompile
+        default: tubeclean/youtube/base.json
 
 permissions:
   contents: write # read the private draft release that holds the base APK
@@ -26,19 +26,16 @@ jobs:
         run: |
           curl -sSLf -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
           echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  apktool.jar" | sha256sum -c
-      - name: Probe APKPure fallback (diagnostic)
-        continue-on-error: true
-        run: |
-          curl -sS -A "Mozilla/5.0" -o /dev/null -r 0-1000 -D - "https://d.apkpure.com/b/APK/com.google.android.youtube?versionCode=1558230464" | grep -iE '^(HTTP|location|content-type|content-length|content-range)' || true
       - name: Fetch base APK
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tubeclean/scripts/fetch_apk.py --base tubeclean/youtube/base.json --out base.apk
+          BASE: ${{ inputs.base }}
+        run: python3 tubeclean/scripts/fetch_apk.py --base "${BASE:-tubeclean/youtube/base.json}" --out base.apk
       - name: Decompile
         run: java -Xmx6g -jar apktool.jar d -f -o yt base.apk
       - name: Pack (filtered)
         run: |
-          python3 tubeclean/scripts/filter_smali.py yt sel 'Landroid/content/res/Resources;->getIdentifier\(' 'yt_outline_|yt_fill_|"drawable"'
+          python3 tubeclean/scripts/filter_smali.py yt sel 'PAUSE_AD|pause_ad|PauseAd|[Mm]ealbar|[Uu]psell|UPSELL|premium_promo|PremiumPromo|ytpremium|YT_PREMIUM' 
           cp yt/AndroidManifest.xml yt/apktool.yml sel/
           cd sel && zip -qr -9 ../dump.zip . && ls -la ../dump.zip
       - uses: actions/upload-artifact@v4

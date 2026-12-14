@@ -109,12 +109,40 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
 
 .field private static final AD:Ljava/util/regex/Pattern;
 
+.field private static final SEEN:Ljava/util/concurrent/ConcurrentHashMap;
+
 .method static constructor <clinit>()V
     .locals 1
     const-string v0, "{regex}"
     invoke-static {{v0}}, Ljava/util/regex/Pattern;->compile(Ljava/lang/String;)Ljava/util/regex/Pattern;
     move-result-object v0
     sput-object v0, {HELPER}->AD:Ljava/util/regex/Pattern;
+    new-instance v0, Ljava/util/concurrent/ConcurrentHashMap;
+    invoke-direct {{v0}}, Ljava/util/concurrent/ConcurrentHashMap;-><init>()V
+    sput-object v0, {HELPER}->SEEN:Ljava/util/concurrent/ConcurrentHashMap;
+    return-void
+.end method
+
+# Logs each element identifier the first time it is seen (logcat tag "tubeclean.seen"),
+# so new ad/upsell templates can be found with: adb logcat -s tubeclean.seen
+.method private static seen(Ljava/lang/String;Ljava/lang/String;)V
+    .locals 3
+    if-eqz p0, :done
+    sget-object v0, {HELPER}->SEEN:Ljava/util/concurrent/ConcurrentHashMap;
+    invoke-virtual {{v0, p0, p0}}, Ljava/util/concurrent/ConcurrentHashMap;->putIfAbsent(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v0
+    if-nez v0, :done
+    new-instance v1, Ljava/lang/StringBuilder;
+    invoke-direct {{v1}}, Ljava/lang/StringBuilder;-><init>()V
+    invoke-virtual {{v1, p0}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v2, " @ "
+    invoke-virtual {{v1, v2}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {{v1, p1}}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {{v1}}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result-object v1
+    const-string v2, "tubeclean.seen"
+    invoke-static {{v2, v1}}, Landroid/util/Log;->v(Ljava/lang/String;Ljava/lang/String;)I
+    :done
     return-void
 .end method
 
@@ -151,6 +179,7 @@ def helper_smali(ctx: str, ident: str, path: str) -> str:
     invoke-static {{v1}}, {HELPER}->isAd(Ljava/lang/String;)Z
     move-result v3
     if-nez v3, :blocked
+    invoke-static {{v0, v1}}, {HELPER}->seen(Ljava/lang/String;Ljava/lang/String;)V
     :try_end
     .catch Ljava/lang/Throwable; {{:try_start .. :try_end}} :failed
     const/4 v0, 0x0

@@ -1,9 +1,12 @@
 {
+  "name": "latest",
+  "suffix": "",
+  "min_android": "10",
   "package": "com.google.android.youtube",
-  "version": "20.47.62",
-  "versionCode": 1558230464,
-  "sha256": "e518a35ee1a54aad653a0394dce959b770f56dc915986a199e0df71af364afed",
-  "note": "Last YouTube release shipped as a universal APK (incl. armeabi-v7a) with minSdk 28 (Android 9). Newer builds are Android 10+ or arm64-only bundles.",
+  "version": "21.49.128",
+  "versionCode": 1561319616,
+  "sha256": "8abaafe969b4c8b9938a3b56124fd44ad19e092596ec79d1e02942cc013f9ef2",
+  "note": "Newest YouTube with a universal APK on APKMirror (arm64-v8a, armeabi-v7a, x86, x86_64). Android 10+.",
   "gmscore": {
     "version": "v0.3.13.2.250932",
     "apk": "app.revanced.android.gms-250932004-signed.apk",

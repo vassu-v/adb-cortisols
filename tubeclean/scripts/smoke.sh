@@ -43,6 +43,7 @@ sleep 12; shot gmscore-first-run
 A shell input keyevent KEYCODE_HOME
 A shell dumpsys account > "$OUT/dumpsys-account.txt" 2>&1 || true
 grep -n "com.google" "$OUT/dumpsys-account.txt" | head -5
+A logcat -G 16M || true
 A logcat -c
 
 echo "== launch"
@@ -93,7 +94,10 @@ sleep 10; shot signin-later
 PID=$(A shell pidof "$PKG" | tr -d '\r')
 A logcat -d > "$OUT/logcat.txt"
 A logcat -d -b crash > "$OUT/crash.txt"
-grep -E "tubeclean" "$OUT/logcat.txt" | head -300 > "$OUT/tubeclean.txt" || true
+grep -E " tubeclean ?:" "$OUT/logcat.txt" | head -300 > "$OUT/tubeclean.txt" || true
+# Every Litho element name seen (for finding new ad/upsell templates).
+grep -E " tubeclean\.seen ?:" "$OUT/logcat.txt" | sed -E 's/.*tubeclean\.seen ?: //' | sort -u > "$OUT/seen.txt" || true
+echo "litho element names seen: $(wc -l < "$OUT/seen.txt")"
 grep -E "SpoofUtils|GmsAuth|AuthManager|LoginActivity|AccountManager" "$OUT/logcat.txt" | head -100 > "$OUT/gmscore-auth.txt" || true
 echo "litho elements blocked: $(grep -c 'blocked ' "$OUT/tubeclean.txt")"
 echo "gmscore spoof log lines: $(grep -c 'spoofed to com.google.android.youtube' "$OUT/logcat.txt")"

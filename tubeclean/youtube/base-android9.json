@@ -1,0 +1,16 @@
+{
+  "name": "android9",
+  "suffix": "-android9",
+  "min_android": "9",
+  "package": "com.google.android.youtube",
+  "version": "20.47.62",
+  "versionCode": 1558230464,
+  "sha256": "e518a35ee1a54aad653a0394dce959b770f56dc915986a199e0df71af364afed",
+  "note": "Legacy build for Android 9 (e.g. Redmi 6): last YouTube shipped as a universal APK with minSdk 28. Newer YouTube needs Android 10+.",
+  "gmscore": {
+    "version": "v0.3.13.2.250932",
+    "apk": "app.revanced.android.gms-250932004-signed.apk",
+    "sha256": "62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65",
+    "note": "Tested runtime dependency; open it once after installing."
+  }
+}
