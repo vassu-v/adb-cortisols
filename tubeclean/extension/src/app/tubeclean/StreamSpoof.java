@@ -108,6 +108,28 @@ public final class StreamSpoof {
         return false;
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger LOGGED = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Diagnostics: what the player wanted to send for a swapped URL (first few only). */
+    public static void logRequest(Object spec, int method, byte[] body, Map<?, ?> headers) {
+        try {
+            if (LOGGED.incrementAndGet() > 6) return;
+            String uri = String.valueOf(spec);
+            int q = uri.indexOf('?');
+            StringBuilder names = new StringBuilder();
+            if (q > 0) {
+                for (String kv : uri.substring(q + 1).split("[&,]")) {
+                    int eq = kv.indexOf('=');
+                    String k = eq > 0 ? kv.substring(0, eq) : kv;
+                    if (k.length() < 24) names.append(k).append(' ');
+                }
+            }
+            Log.i(TAG, "request method=" + method + " body=" + (body == null ? -1 : body.length)
+                + " headers=" + (headers == null ? "{}" : headers.keySet()) + " params=" + names);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static Entry entry(final String videoId) {
         long now = System.currentTimeMillis();
         Entry e = CACHE.get(videoId);

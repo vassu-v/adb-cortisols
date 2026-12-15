@@ -110,14 +110,44 @@ def apply(idx: Index, report) -> None:
 
 
 # ------------------------------------------------ media requests for swapped URLs
-# The player's network data source rewrites every /videoplayback request into the
-# "UMP" form (POST, &ump=1, protobuf body carrying the app's client info and token).
-# The servers answer that with HTTP 400 for URLs issued to another client, so the
-# swapped streams never start. The same data source has a pass-through path (a plain
-# GET with a Range header) that it uses when its wrapped source is not Cronet; take
-# that path for swapped URLs only. Anchors: method b(DataSpec)J with "ump" and
-# "/videoplayback", starting with `iget-boolean vA, p0, <useUmp>` / `if-nez vA`.
+# The player sends /videoplayback requests as "UMP": a POST whose protobuf body carries
+# the app's own client info and token. The servers answer that with HTTP 400 for URLs
+# issued to another client, so swapped streams never start (seen on a real phone:
+# fmt 140, rc 400, er 2004). For swapped URLs only, the request is rebuilt as a plain
+# GET without a body (the server accepts that) and sent down the data source's
+# pass-through path, which skips the UMP rewrite.
+# Anchors: data source method b(DataSpec)J with "ump" and "/videoplayback" that starts
+# `iget-boolean vA, p0, <useUmp>` / `if-nez vA`; DataSpec = its parameter type; the
+# DataSpec builder = the class with a constructor taking a DataSpec and a no-arg method
+# returning one; method/body/headers = the first I / [B / Map fields it copies.
 PLAIN = "Lapp/tubeclean/StreamSpoof;->plainRequest(Landroid/net/Uri;)Z"
+LOGREQ = "Lapp/tubeclean/StreamSpoof;->logRequest(Ljava/lang/Object;I[BLjava/util/Map;)V"
+
+
+def _builder(idx: Index, spec: str):
+    needle = f".method public constructor <init>({spec})V"
+    found = []
+    for cls in sorted(idx.files_containing([needle]).get(needle, [])):
+        f = idx.file(cls)
+        ctor = next((m for m in f.methods if m.name == "<init>" and m.params == spec), None)
+        build = next((m for m in f.methods if m.ret == spec and not m.params and "static" not in m.flags), None)
+        if not ctor or not build:
+            continue
+        copied = {}
+        body = [ln.strip() for ln in ctor.body if ln.strip() and not ln.strip().startswith((".", "#"))]
+        for i, ln in enumerate(body):
+            mm = re.fullmatch(rf"iget(?:-object)? (v\d+), p1, {re.escape(spec)}->(\w+):(I|\[B|Ljava/util/Map;)", ln)
+            if not mm or mm.group(3) in copied:
+                continue
+            nxt = next((b for b in body[i + 1:i + 4] if b.startswith("iput")), "")
+            m2 = re.fullmatch(rf"iput(?:-object)? {mm.group(1)}, p0, {re.escape(cls)}->(\w+):{re.escape(mm.group(3))}", nxt)
+            if m2:
+                copied[mm.group(3)] = (mm.group(2), m2.group(1))
+        if set(copied) == {"I", "[B", "Ljava/util/Map;"}:
+            found.append((cls, build.name, copied))
+    if len(found) != 1:
+        raise PatchError(f"stream spoof: expected 1 DataSpec builder for {spec}, got {[f[0] for f in found]}")
+    return found[0]
 
 
 def ump_passthrough(idx: Index, report) -> None:
@@ -147,21 +177,38 @@ def ump_passthrough(idx: Index, report) -> None:
     if len(hits) != 1:
         raise PatchError(f"stream spoof: expected 1 UMP data source, got {[h[0].ref for h in hits]}")
     m, at, reg, uri = hits[0]
-    tmp = "v1" if reg != "v1" else "v2"
+    spec = m.param_types()[0]
+    bld, build, copied = _builder(idx, spec)
+    (s_meth, b_meth), (s_body, b_body), (s_hdr, _) = copied["I"], copied["[B"], copied["Ljava/util/Map;"]
+    t1, t2, t3, t4 = [r for r in ("v1", "v2", "v3", "v4", "v5") if r != reg][:4]
     code = [
         f"if-eqz {reg}, :tubeclean_plain_done",
-        f"move-object/from16 {tmp}, p1",
-        f"iget-object {tmp}, {tmp}, {uri}:Landroid/net/Uri;",
-        f"invoke-static {{{tmp}}}, {PLAIN}",
-        f"move-result {tmp}",
-        f"if-eqz {tmp}, :tubeclean_plain_done",
+        f"move-object/from16 {t1}, p1",
+        f"iget-object {t2}, {t1}, {uri}:Landroid/net/Uri;",
+        f"invoke-static {{{t2}}}, {PLAIN}",
+        f"move-result {t2}",
+        f"if-eqz {t2}, :tubeclean_plain_done",
+        f"iget {t2}, {t1}, {spec}->{s_meth}:I",
+        f"iget-object {t3}, {t1}, {spec}->{s_body}:[B",
+        f"iget-object {t4}, {t1}, {spec}->{s_hdr}:Ljava/util/Map;",
+        f"invoke-static {{{t1}, {t2}, {t3}, {t4}}}, {LOGREQ}",
+        f"new-instance {t2}, {bld}",
+        f"invoke-direct {{{t2}, {t1}}}, {bld}-><init>({spec})V",
+        f"const/4 {t3}, 0x1",
+        f"iput {t3}, {t2}, {bld}->{b_meth}:I",
+        f"const/4 {t3}, 0x0",
+        f"iput-object {t3}, {t2}, {bld}->{b_body}:[B",
+        f"invoke-virtual {{{t2}}}, {bld}->{build}(){spec}",
+        f"move-result-object {t2}",
+        f"move-object/from16 p1, {t2}",
         f"const/4 {reg}, 0x0",
         ":tubeclean_plain_done",
     ]
     m.file.lines[at + 1:at + 1] = ["    " + c for c in code]
     m.file.dirty = True
     m.file.reindex()
-    report.ok("stream-spoof-requests", f"swapped URLs fetched as plain GET: {m.ref}")
+    report.ok("stream-spoof-requests",
+              f"swapped URLs sent as plain GET without body: {m.ref} (DataSpec {spec}, builder {bld})")
 
 
 def apply_all(idx: Index, report) -> None:

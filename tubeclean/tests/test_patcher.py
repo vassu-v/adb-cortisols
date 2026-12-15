@@ -255,6 +255,37 @@ STREAMMODEL = """.class public final Lwly;
 """ % {"sd": SD_T}
 
 
+BUILDER = """.class public final Lbpg;
+.super Ljava/lang/Object;
+
+.field public a:Landroid/net/Uri;
+.field public d:I
+.field public e:[B
+.field public f:Ljava/util/Map;
+
+.method public constructor <init>(Lbph;)V
+    .locals 2
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+    iget-object v0, p1, Lbph;->a:Landroid/net/Uri;
+    iput-object v0, p0, Lbpg;->a:Landroid/net/Uri;
+    iget v0, p1, Lbph;->d:I
+
+    .line 4
+    iput v0, p0, Lbpg;->d:I
+    iget-object v0, p1, Lbph;->e:[B
+    iput-object v0, p0, Lbpg;->e:[B
+    iget-object v0, p1, Lbph;->f:Ljava/util/Map;
+    iput-object v0, p0, Lbpg;->f:Ljava/util/Map;
+    return-void
+.end method
+
+.method public final a()Lbph;
+    .locals 1
+    const/4 v0, 0x0
+    return-object v0
+.end method
+"""
+
 UMPSRC = """.class public final Lysi;
 .super Lbov;
 
@@ -370,21 +401,19 @@ class PatcherTests(unittest.TestCase):
 
     def test_spoof_ump_passthrough(self):
         import spoof
-        idx = self.mk({"smali_classes2/ysi.smali": UMPSRC})
+        idx = self.mk({"smali_classes2/ysi.smali": UMPSRC, "smali/bpg.smali": BUILDER})
         spoof.ump_passthrough(idx, Rep())
         idx.save_all()
         body = [ln.strip() for ln in idx.file("Lysi;").methods[0].body if ln.strip()]
         self.assertEqual(body[1], "iget-boolean v0, p0, Lysi;->c:Z")
-        self.assertEqual(body[2:10], [
-            "if-eqz v0, :tubeclean_plain_done",
-            "move-object/from16 v1, p1",
-            "iget-object v1, v1, Lbph;->a:Landroid/net/Uri;",
-            "invoke-static {v1}, " + spoof.PLAIN,
-            "move-result v1",
-            "if-eqz v1, :tubeclean_plain_done",
-            "const/4 v0, 0x0",
-            ":tubeclean_plain_done"])
-        self.assertEqual(body[10], "const/4 v1, 0x1")
+        i = body.index(":tubeclean_plain_done")
+        self.assertEqual(body[2], "if-eqz v0, :tubeclean_plain_done")
+        self.assertIn("invoke-static {v2}, " + spoof.PLAIN, body[2:i])
+        self.assertIn("iput v3, v2, Lbpg;->d:I", body[2:i])          # method = GET
+        self.assertIn("iput-object v3, v2, Lbpg;->e:[B", body[2:i])  # body = null
+        self.assertIn("invoke-virtual {v2}, Lbpg;->a()Lbph;", body[2:i])
+        self.assertEqual(body[i - 2:i], ["move-object/from16 p1, v2", "const/4 v0, 0x0"])
+        self.assertEqual(body[i + 1], "const/4 v1, 0x1")
 
     def test_music_stream_spoof_hook(self):
         import spoof
