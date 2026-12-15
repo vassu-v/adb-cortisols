@@ -58,7 +58,7 @@ def main() -> int:
         import music  # noqa: E402
         steps = music.ALL
     else:
-        steps = patches.ALL + [("litho-ads", litho.apply), ("stream-spoof", spoof.apply)]
+        steps = patches.ALL + [("litho-ads", litho.apply), ("stream-spoof", spoof.apply_all)]
     steps = steps + [("gmscore", lambda i, r: gmscore.apply(a.root, i, r))]
     failed = []
     for name, fn in steps:

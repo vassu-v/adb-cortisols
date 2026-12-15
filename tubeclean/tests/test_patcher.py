@@ -255,6 +255,30 @@ STREAMMODEL = """.class public final Lwly;
 """ % {"sd": SD_T}
 
 
+UMPSRC = """.class public final Lysi;
+.super Lbov;
+
+.field private final c:Z
+
+.method public final b(Lbph;)J
+    .locals 13
+
+    iget-boolean v0, p0, Lysi;->c:Z
+    const/4 v1, 0x1
+    if-nez v0, :cond_0
+    invoke-interface {v0, p1}, Lbpv;->b(Lbph;)J
+    move-result-wide v2
+    return-wide v2
+    :cond_0
+    iget-object v0, p1, Lbph;->a:Landroid/net/Uri;
+    const-string v3, "/videoplayback"
+    const-string v4, "ump"
+    const-wide/16 v2, 0x0
+    return-wide v2
+.end method
+"""
+
+
 class PatcherTests(unittest.TestCase):
     def tearDown(self):
         for r in getattr(self, "roots", []):
@@ -343,6 +367,24 @@ class PatcherTests(unittest.TestCase):
         self.assertGreater(moved, 0)
         self.assertEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) + len(os.listdir(os.path.join(r, "smali_classes3"))), 10)
         self.assertLessEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) * 5, 30)
+
+    def test_spoof_ump_passthrough(self):
+        import spoof
+        idx = self.mk({"smali_classes2/ysi.smali": UMPSRC})
+        spoof.ump_passthrough(idx, Rep())
+        idx.save_all()
+        body = [ln.strip() for ln in idx.file("Lysi;").methods[0].body if ln.strip()]
+        self.assertEqual(body[1], "iget-boolean v0, p0, Lysi;->c:Z")
+        self.assertEqual(body[2:10], [
+            "if-eqz v0, :tubeclean_plain_done",
+            "move-object/from16 v1, p1",
+            "iget-object v1, v1, Lbph;->a:Landroid/net/Uri;",
+            "invoke-static {v1}, " + spoof.PLAIN,
+            "move-result v1",
+            "if-eqz v1, :tubeclean_plain_done",
+            "const/4 v0, 0x0",
+            ":tubeclean_plain_done"])
+        self.assertEqual(body[10], "const/4 v1, 0x1")
 
     def test_music_stream_spoof_hook(self):
         import spoof

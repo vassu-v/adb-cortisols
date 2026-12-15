@@ -80,5 +80,5 @@ ALL = [
     ("litho-ads", litho.apply),
     ("background-play", background_play),
     ("premium-popups", promo_mealbar),
-    ("stream-spoof", spoof.apply),
+    ("stream-spoof", spoof.apply_all),
 ]

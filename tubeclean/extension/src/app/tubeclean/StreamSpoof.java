@@ -95,6 +95,19 @@ public final class StreamSpoof {
         }
     }
 
+    /** True for media URLs that came from a swapped-in client: fetch them as a plain GET. */
+    public static boolean plainRequest(android.net.Uri uri) {
+        try {
+            String c = uri == null ? null : uri.getQueryParameter("c");
+            if (c == null) return false;
+            for (String[] client : CLIENTS) {
+                if (client[1].equals(c)) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     private static Entry entry(final String videoId) {
         long now = System.currentTimeMillis();
         Entry e = CACHE.get(videoId);
