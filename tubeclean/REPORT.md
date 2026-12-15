@@ -1,4 +1,4 @@
-# tubeclean: status report (updated 2026-12-14)
+# tubeclean: status report (updated 2026-12-15)
 
 ## Bottom line
 - **Now built on the newest YouTube, 21.49.128 (Android 10+).** YouTube had started asking
@@ -132,6 +132,31 @@ fresh tokens and notifications while you're signed in. You never have to open it
   screenshot of the pop-up that still shows.
 - **Offline downloads are not possible by patching.** The server only issues offline
   licences/streams to Premium accounts; unlocking the button would just give failing downloads.
+
+## 2026-12-15: YT Music stopped after 1:00 (stream spoofing)
+- Symptom: every track plays ~59 s, then loads forever. Cause: YouTube's media servers only
+  serve about a minute of a track unless the app's requests carry a proof-of-origin token,
+  which Google's app makes through Play Integrity/DroidGuard. A re-signed app on microG can't
+  pass that, so the servers cut it off (HTTP 403). Not related to the ad patches.
+- Checked live (2026-12-15) by asking for a chunk ~2 min into a song: Android VR client
+  → 403 (it has been blocked since Aug 2026, which is why ReVanced users see the fix "stop
+  working"); iOS Producer → OK on every track; visionOS → OK, but often hits "confirm you're
+  not a bot". The web clients (web, web_music, mweb) all need the token, so "pretend to be
+  web" can't work.
+- Fix (`patcher/spoof.py` + `extension/`): when the app builds a track's streaming model, the
+  list of media URLs is swapped for the one iOS Producer gets (visionOS as fallback). Only
+  that list changes; title, artwork, lyrics, queue, likes, account and history stay the
+  app's own. The server-driven streaming URL (SABR) is removed from the swapped list so the
+  player uses the plain URLs. If both clients fail, the app keeps its original streams
+  (same as before: stops at 1:00).
+- Known limits: audio is AAC 128 kbps from iOS Producer (the same quality a free account
+  gets); "Made for kids" tracks and tracks that need sign-in fall back to the original
+  streams. YouTube changes these rules every few months, so a client may need swapping
+  later; the list is in `extension/src/app/tubeclean/StreamSpoof.java`.
+- Logs on the phone: `adb logcat -s tubeclean.spoof` shows which client served each track.
+- CI runs the extension's network code on the emulator (`extension/test/SelfTest.java`):
+  fetches a track and downloads a chunk 60% of the way into the audio. From GitHub's servers YouTube
+  often answers "confirm you're not a bot" for some tracks; that only skips those tracks.
 
 ## 2026-12-14: newest YouTube + promo pop-ups
 - 21.49.128 needed three fixes: the empty-element class lost its constructor (the patcher

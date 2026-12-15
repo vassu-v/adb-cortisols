@@ -15,4 +15,9 @@ Both are attached to this release. If you already set up microG for YouTube Clea
 5. Open it → profile picture / Sign in → pick the account.
 
 What it changes: no audio/video ads, music keeps playing in the background and with the
-screen off, Google sign-in through microG. Downloads/offline stay a Premium feature.
+screen off, Google sign-in through microG, and full-length playback (older builds stopped
+at 1:00; this one fetches the track's audio the way YouTube's iOS app does, everything else
+is unchanged). Downloads/offline stay a Premium feature.
+
+If a song still stops at 1:00, connect the phone with USB debugging and send the output of
+`adb logcat -s tubeclean.spoof` while playing it.

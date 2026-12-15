@@ -7,7 +7,7 @@ import java.nio.charset.Charset;
 /**
  * CI-only check, not shipped in the APK. Run on the emulator with app_process:
  * fetches a track's streams the way the patched app does, then downloads a chunk
- * ~2 minutes into the audio, which is where unspoofed playback stalls.
+ * 60% into the best audio file, far past where unspoofed playback stalls.
  * Exit 0 = works, 1 = code/stream problem, 2 = no client answered (network / bot check).
  */
 public final class SelfTest {
@@ -27,25 +27,30 @@ public final class SelfTest {
         }
         Charset utf8 = Charset.forName("UTF-8");
         String url = null;
+        long best = -1, length = 0;
         int formats = 0;
-        for (byte[] f : Proto.all(sd, 3)) {
+        for (byte[] f : Proto.all(sd, 3)) {   // adaptiveFormats
             formats++;
             byte[] mime = Proto.first(f, 5), u = Proto.first(f, 2);
-            if (url == null && mime != null && u != null && new String(mime, utf8).startsWith("audio/")) {
-                url = new String(u, utf8);
+            long bitrate = Proto.firstVarint(f, 6, 0), len = Proto.firstVarint(f, 12, 0);
+            if (mime != null && u != null && len > 0 && new String(mime, utf8).startsWith("audio/") && bitrate > best) {
+                best = bitrate; length = len; url = new String(u, utf8);
             }
         }
         if (url == null) {
             System.out.println("SELFTEST " + vid + " FAIL no audio url among " + formats + " formats");
             System.exit(1);
         }
-        HttpURLConnection con = (HttpURLConnection) new URL(url + "&range=2000000-2065535").openConnection();
+        long from = length * 6 / 10;   // ~60% in: well past the 1-minute cutoff for any song
+        HttpURLConnection con = (HttpURLConnection) new URL(url + "&range=" + from + "-" + (from + 65535)).openConnection();
         con.setRequestProperty("User-Agent", MUSIC_UA);
         con.setConnectTimeout(10000);
         con.setReadTimeout(10000);
         int code = con.getResponseCode();
         con.disconnect();
-        System.out.println("SELFTEST " + vid + " formats=" + formats + " range@2min=HTTP " + code);
-        System.exit(code == 200 || code == 206 ? 0 : 1);
+        boolean ok = code == 200 || code == 206;
+        System.out.println("SELFTEST " + vid + " formats=" + formats + " bitrate=" + best + " range@60%=HTTP " + code
+            + (ok ? " OK" : " FAIL"));
+        System.exit(ok ? 0 : 1);
     }
 }

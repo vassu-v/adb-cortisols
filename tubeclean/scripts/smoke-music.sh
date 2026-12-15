@@ -53,7 +53,7 @@ if [ -n "${EXT_DIR:-}" ] && [ -f "$EXT_DIR/classes.dex" ] && [ -f "$EXT_DIR/test
     A shell "CLASSPATH=/data/local/tmp/ext.dex:/data/local/tmp/selftest.dex app_process /system/bin app.tubeclean.SelfTest $v" 2>&1 | tr -d '\r' | tee -a "$OUT/selftest.txt"
   done
   if grep -q "FAIL\|Exception\|Error" "$OUT/selftest.txt"; then SELFTEST=fail
-  elif grep -q "range@2min=HTTP 2" "$OUT/selftest.txt"; then SELFTEST=ok
+  elif grep -q " OK$" "$OUT/selftest.txt"; then SELFTEST=ok
   elif grep -q "NO-CLIENT" "$OUT/selftest.txt"; then SELFTEST=no-client; fi
 fi
 echo "stream spoof self-test: $SELFTEST"

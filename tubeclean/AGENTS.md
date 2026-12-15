@@ -38,6 +38,7 @@ Notes for whoever (human or agent) works on this next.
 | litho ctx | toString with `"ConversionContext{containerInternal="` | identifier = String field appended after `", identifierProperty="` [`o`], path = only StringBuilder field [`m`] in [`Ltrk;`] |
 | litho empty | `d()` returning `"EmptyComponent"`, public no-arg ctor | [`Lght;` extends `Lfxf;`] |
 | litho converters | `"Element missing correct type extension"` / `"Component was not found because it was removed due to duplicate converter bindings."`, returns Component, takes ConversionContext | [`Lsmo;->a`, `Lsgo;->d`] get a prologue calling `Lapp/tubeclean/LithoAds;->block(ctx)` |
+| stream-spoof (Music) | constructor whose params start `(…StreamingDataOuterClass$StreamingData;L<VideoDetails>;…)` and that stores StreamingData in a field; videoId = first String `iget` from VideoDetails | before that store: `StreamingData = app.tubeclean.StreamSpoof.streamingData(sd, videoId)` [9.50.51: `Lwly;-><init>`, `Lammz;->c`]. Java code in `extension/`, built to a dex by `extension/build.sh` and appended as the next `classesN.dex` by `scripts/add_dex.py` |
 | gmscore strings | exact const-strings from `youtube/gmscore_map.json` + YouTube's own authorities/permissions | rewritten. Intent **actions** stay `com.google.android.*`, because GmsCore listens on those |
 
 GmsCore spoof meta-data keys come from GmsCore's `PackageSpoofUtils.kt`:
