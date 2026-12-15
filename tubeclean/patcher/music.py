@@ -2,7 +2,7 @@
 
 Music is built from the same YouTube libraries as the main app, so the ad-slot,
 Litho, GmsCore and stability patches are shared (see patches.py / litho.py).
-Music-only: background playback.
+Music-only: background playback, promo cards, stream spoofing (spoof.py).
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import re
 
 import litho
 import patches
+import spoof
 from fingerprint import Fingerprint
 from smali import Index, Method, PatchError
 
@@ -79,4 +80,5 @@ ALL = [
     ("litho-ads", litho.apply),
     ("background-play", background_play),
     ("premium-popups", promo_mealbar),
+    ("stream-spoof", spoof.apply),
 ]

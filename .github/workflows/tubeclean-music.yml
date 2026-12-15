@@ -9,7 +9,9 @@ on:
     paths:
       - "tubeclean/music/**"
       - "tubeclean/patcher/**"
+      - "tubeclean/extension/**"
       - "tubeclean/scripts/fetch_apk.py"
+      - "tubeclean/scripts/add_dex.py"
       - "tubeclean/scripts/smoke-music.sh"
       - "!tubeclean/**/*.md"
       - ".github/workflows/tubeclean-music.yml"
@@ -106,6 +108,11 @@ jobs:
           fi
           test -s unsigned.apk
 
+      - name: Add extension (stream spoofing)
+        run: |
+          bash tubeclean/extension/build.sh ext
+          python3 tubeclean/scripts/add_dex.py unsigned.apk ext/classes.dex
+
       - name: Align and sign
         env:
           KS_B64: ${{ secrets.TUBECLEAN_KEYSTORE_B64 }}
@@ -164,6 +171,13 @@ jobs:
             notes-${{ matrix.name }}.md
           retention-days: 7
           compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: musicext-${{ matrix.name }}
+          path: |
+            ext/classes.dex
+            ext/test/classes.dex
+          retention-days: 7
 
   smoke:
     # x86_64 emulator images run ARM apps through built-in translation.
@@ -178,6 +192,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: "tubeclean-music-${{ matrix.name }}", path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: "musicext-${{ matrix.name }}", path: ext }
       - name: Fetch GmsCore (runtime dependency, pinned)
         run: |
           curl -sSLf -o gmscore.apk "https://github.com/ReVanced/GmsCore/releases/download/${GMSCORE_TAG}/${GMSCORE_FILE}"
@@ -195,7 +211,7 @@ jobs:
           ram-size: 4096M
           disk-size: 6000M
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: GMSCORE_APK=gmscore.apk bash tubeclean/scripts/smoke-music.sh out
+          script: GMSCORE_APK=gmscore.apk EXT_DIR=ext bash tubeclean/scripts/smoke-music.sh out
       - uses: actions/upload-artifact@v4
         if: always()
         with:

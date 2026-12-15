@@ -225,6 +225,36 @@ BGCHECK = """.class public final Laaqk;
 .end method
 """
 
+SD_T = "Lcom/google/protos/youtube/api/innertube/StreamingDataOuterClass$StreamingData;"
+STREAMMODEL = """.class public final Lwly;
+.super Ljava/lang/Object;
+
+.field public d:%(sd)s
+.field public e:Lammz;
+.field public g:Ljava/lang/String;
+
+.method public constructor <init>(%(sd)sLammz;[BLapea;JJLwlt;Ljava/lang/String;IZZLehm;ZZZ)V
+    .locals 24
+    .annotation runtime Ljava/lang/Deprecated;
+    .end annotation
+
+    move-object/from16 v0, p0
+    move-object/from16 v1, p1
+    move-object/from16 v2, p2
+    move-object/from16 v3, p4
+    invoke-direct {v0}, Ljava/lang/Object;-><init>()V
+    const/4 v6, 0x0
+    invoke-virtual {v1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    iput-object v1, v0, Lwly;->d:%(sd)s
+    invoke-virtual {v2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    iput-object v2, v0, Lwly;->e:Lammz;
+    iget-object v6, v2, Lammz;->c:Ljava/lang/String;
+    iput-object v6, v0, Lwly;->g:Ljava/lang/String;
+    return-void
+.end method
+""" % {"sd": SD_T}
+
+
 class PatcherTests(unittest.TestCase):
     def tearDown(self):
         for r in getattr(self, "roots", []):
@@ -313,6 +343,21 @@ class PatcherTests(unittest.TestCase):
         self.assertGreater(moved, 0)
         self.assertEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) + len(os.listdir(os.path.join(r, "smali_classes3"))), 10)
         self.assertLessEqual(len(os.listdir(os.path.join(r, "smali_classes2"))) * 5, 30)
+
+    def test_music_stream_spoof_hook(self):
+        import spoof
+        idx = self.mk({"smali_classes2/wly.smali": STREAMMODEL})
+        spoof.apply(idx, Rep())
+        idx.save_all()
+        body = [ln.strip() for ln in idx.file("Lwly;").methods[0].body if ln.strip()]
+        i = body.index("if-eqz v2, :tubeclean_spoof_skip")
+        self.assertEqual(body[i + 1], "iget-object v4, v2, Lammz;->c:Ljava/lang/String;")
+        self.assertEqual(body[i + 2], "invoke-static {v1, v4}, " + spoof.HOOK)
+        self.assertEqual(body[i + 3], "move-result-object v1")
+        self.assertEqual(body[i + 4], ":tubeclean_spoof_skip")
+        self.assertTrue(body[i + 5].startswith("iput-object v1, v0, Lwly;->d:"))
+        # hook sits after the null check of StreamingData (getClass) and the super constructor
+        self.assertLess(body.index("invoke-direct {v0}, Ljava/lang/Object;-><init>()V"), i)
 
     def test_music_background_play(self):
         idx = self.mk({"smali/aaqk.smali": BGCHECK})
