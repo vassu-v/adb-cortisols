@@ -21,7 +21,7 @@
 | | |
 |---|---|
 | Files | `YouTube-tubeclean-21.49.128.apk` (Android 10+) and `YouTube-tubeclean-20.47.62-android9.apk` (Android 9) |
-| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-14-r2 (Music: ytm-2026-12-15-r1) |
+| Release | https://github.com/vassu-v/adb-cortisols/releases/tag/yt-2026-12-15-r1 (Music: ytm-2026-12-15-r3) |
 | sha256 | listed in each release's notes |
 | Runs on | Both include all CPU types (arm64, armeabi-v7a, x86, x86_64) |
 | Package | `app.revanced.android.youtube`, shown as **"YouTube Clean"**. Installs **next to** normal YouTube |
@@ -143,7 +143,16 @@ fresh tokens and notifications while you're signed in. You never have to open it
   working"); iOS Producer → OK on every track; visionOS → OK, but often hits "confirm you're
   not a bot". The web clients (web, web_music, mweb) all need the token, so "pretend to be
   web" can't work.
-- Released as `ytm-2026-12-15-r1` (64-bit 9.50.51 and 32-bit 9.49.53).
+- Releases: Music `ytm-2026-12-15-r3`, YouTube `yt-2026-12-15-r1` (both builds each).
+  (`ytm-2026-12-15-r1`/`-r2` are broken: playback never started. Don't use them.)
+- **Confirmed on a real phone (Samsung M36, Android 16) on 2026-12-15:** YT Music plays a track
+  past 2:00, and YouTube plays a video past 1:30, stepping up to 1080p. No stalls, no errors.
+- Second half of the fix: the player sends media requests as "UMP" (a POST with a ~1.6 KB
+  protobuf body holding the app's own client info). The servers answer that with HTTP 400
+  for links issued to another client (seen on the phone: fmt 140, rc 400). For swapped links
+  only, the request is rebuilt as a plain GET without a body and skips the UMP rewrite
+  (`spoof.ump_passthrough`). `adb logcat -s tubeclean.spoof` logs the first few rewritten
+  requests (method, body size, header names).
 - Fix (`patcher/spoof.py` + `extension/`): when the app builds a track's streaming model, the
   list of media URLs is swapped for the one iOS Producer gets (visionOS as fallback). Only
   that list changes; title, artwork, lyrics, queue, likes, account and history stay the
