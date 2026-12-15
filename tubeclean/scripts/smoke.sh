@@ -46,6 +46,8 @@ grep -n "com.google" "$OUT/dumpsys-account.txt" | head -5
 A logcat -G 16M || true
 A logcat -c
 
+. "$(dirname "$0")/spoof-selftest.sh"
+
 echo "== launch"
 A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 sleep 30; shot home
@@ -112,5 +114,6 @@ fi
 if grep -q "Process: $PKG" "$OUT/crash.txt"; then
   echo "::error::app crashed:"; grep -A25 -m1 "Process: $PKG" "$OUT/crash.txt"; FAIL=1
 fi
+spoof_check
 [ "$LOGIN" = gmscore ] || { echo "::error::sign-in did not reach GmsCore's Google login"; FAIL=1; }
 exit $FAIL

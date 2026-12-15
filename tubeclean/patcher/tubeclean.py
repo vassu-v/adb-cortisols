@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gmscore  # noqa: E402
 import litho  # noqa: E402
 import patches  # noqa: E402
+import spoof  # noqa: E402
 from smali import Index  # noqa: E402
 
 
@@ -57,7 +58,7 @@ def main() -> int:
         import music  # noqa: E402
         steps = music.ALL
     else:
-        steps = patches.ALL + [("litho-ads", litho.apply)]
+        steps = patches.ALL + [("litho-ads", litho.apply), ("stream-spoof", spoof.apply)]
     steps = steps + [("gmscore", lambda i, r: gmscore.apply(a.root, i, r))]
     failed = []
     for name, fn in steps:

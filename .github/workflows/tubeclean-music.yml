@@ -13,6 +13,7 @@ on:
       - "tubeclean/scripts/fetch_apk.py"
       - "tubeclean/scripts/add_dex.py"
       - "tubeclean/scripts/smoke-music.sh"
+      - "tubeclean/scripts/spoof-selftest.sh"
       - "!tubeclean/**/*.md"
       - ".github/workflows/tubeclean-music.yml"
   workflow_dispatch:
