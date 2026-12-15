@@ -162,25 +162,35 @@ def ump_passthrough(idx: Index, report) -> None:
                 continue
             code = [(i, m.file.lines[i].strip()) for i in range(m.start + 1, m.end)
                     if m.file.lines[i].strip() and not m.file.lines[i].strip().startswith((".", "#"))]
-            if len(code) < 3:
+            # optional prologue copying p0/p1 into locals (20.x does this)
+            this, aliases, k = "p0", ["p1"], 0
+            while k < len(code) and (mm := re.fullmatch(r"move-object(?:/from16|/16)? (v\d+), (p0|p1)", code[k][1])):
+                if mm.group(2) == "p0":
+                    this = mm.group(1)
+                else:
+                    aliases.append(mm.group(1))
+                k += 1
+            if len(code) < k + 3:
                 continue
-            first = re.fullmatch(rf"iget-boolean (v\d+), p0, {re.escape(cls)}->\w+:Z", code[0][1])
+            first = re.fullmatch(rf"iget-boolean (v\d+), {this}, {re.escape(cls)}->\w+:Z", code[k][1])
             if not first:
                 continue
             reg = first.group(1)
-            if not any(re.fullmatch(rf"if-nez {reg}, :\w+", s) for _, s in code[1:4]):
+            if not any(re.fullmatch(rf"if-nez {reg}, :\w+", s) for _, s in code[k + 1:k + 4]):
                 continue
+            alias_re = "|".join(re.escape(a) for a in aliases)
             uri = next((mm.group(1) for _, s in code
-                        if (mm := re.fullmatch(rf"iget-object v\d+, p1, (L[^;]+;->\w+):Landroid/net/Uri;", s))), None)
+                        if (mm := re.fullmatch(rf"iget-object v\d+, (?:{alias_re}), (L[^;]+;->\w+):Landroid/net/Uri;", s))), None)
             if uri:
-                hits.append((m, code[0][0], reg, uri))
+                hits.append((m, code[k][0], reg, uri, [a for a in aliases if a != "p1"], this))
     if len(hits) != 1:
         raise PatchError(f"stream spoof: expected 1 UMP data source, got {[h[0].ref for h in hits]}")
-    m, at, reg, uri = hits[0]
+    m, at, reg, uri, spec_locals, this = hits[0]
     spec = m.param_types()[0]
     bld, build, copied = _builder(idx, spec)
     (s_meth, b_meth), (s_body, b_body), (s_hdr, _) = copied["I"], copied["[B"], copied["Ljava/util/Map;"]
-    t1, t2, t3, t4 = [r for r in ("v1", "v2", "v3", "v4", "v5") if r != reg][:4]
+    busy = {reg, this, *spec_locals}
+    t1, t2, t3, t4 = [f"v{n}" for n in range(1, 12) if f"v{n}" not in busy][:4]
     code = [
         f"if-eqz {reg}, :tubeclean_plain_done",
         f"move-object/from16 {t1}, p1",
@@ -201,6 +211,7 @@ def ump_passthrough(idx: Index, report) -> None:
         f"invoke-virtual {{{t2}}}, {bld}->{build}(){spec}",
         f"move-result-object {t2}",
         f"move-object/from16 p1, {t2}",
+        *[f"move-object {a}, {t2}" for a in spec_locals],
         f"const/4 {reg}, 0x0",
         ":tubeclean_plain_done",
     ]
